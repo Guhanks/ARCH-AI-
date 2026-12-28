@@ -115,6 +115,14 @@ class VoidSpace(Contract):
     provenance: Provenance
 
 
+class PlanLabel(Contract):
+    """Text found on the plan, kept so that rooms can be named again after an edit."""
+
+    text: str
+    position: Point2
+    source_id: str | None = None
+
+
 class FloorPlan(Contract):
     floor_id: str
     name: str
@@ -128,6 +136,7 @@ class FloorPlan(Contract):
     columns: list[Column] = Field(default_factory=list)
     stairs: list[Stair] = Field(default_factory=list)
     voids: list[VoidSpace] = Field(default_factory=list)
+    labels: list[PlanLabel] = Field(default_factory=list)
     footprint: list[Polygon2] = Field(
         default_factory=list, description="Outer faces of external walls; holes are voids"
     )

@@ -68,6 +68,7 @@ class Issue(Contract):
     message: str
     element_ids: list[str] = Field(default_factory=list)
     needs_user: bool = Field(False, description="True when only the user can resolve it")
+    resolved_by: str | None = Field(None, description="Reviewer who checked this and accepted it")
 
 
 class Assumption(Contract):

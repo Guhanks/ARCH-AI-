@@ -29,6 +29,7 @@ from shared.contracts.building import (
     FloorLevel,
     FloorPlan,
     Opening,
+    PlanLabel,
     ProjectMetadata,
     Stair,
     VerticalInformation,
@@ -303,7 +304,8 @@ def _floor(
         if not classify_title(t.text) and not mark(t.text) and not parse_length(t.text)
         and any(c.isalpha() for c in t.text)
     ]  # fmt: skip
-    issues += derive_spaces(floor, labels)
+    floor.labels = [PlanLabel(text=t.text, position=_r(t.position), source_id=t.source_id) for t in labels]
+    issues += derive_spaces(floor)
     issues += _detection_issues(result, floor)
     return floor, issues
 

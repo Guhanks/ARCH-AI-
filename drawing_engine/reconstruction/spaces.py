@@ -22,6 +22,9 @@ MIN_ROOM_AREA = 0.4
 SLIVER = 0.03
 
 
+DERIVED_ISSUES = {"NO_ENCLOSED_SPACE", "ROOM_NOT_ENCLOSED", "UNLABELLED_SPACE", "DISCONNECTED_WALLS"}
+
+
 @dataclass
 class Label:
     text: str
@@ -29,18 +32,9 @@ class Label:
     source_id: str | None = None
 
 
-def labels_of(floor: FloorPlan) -> list[Label]:
-    """Labels already on a floor, so an edit does not lose them."""
-    out = []
-    for item in (*floor.rooms, *floor.voids):
-        if item.label and item.label_position:
-            ids = item.provenance.source_element_ids
-            out.append(Label(item.label, item.label_position, ids[0] if ids else None))
-    return out
-
-
-def derive_spaces(floor: FloorPlan, labels: list[Label]) -> list[Issue]:
+def derive_spaces(floor: FloorPlan) -> list[Issue]:
     """Fill ``rooms``, ``voids``, ``footprint`` and wall types in place."""
+    labels = [Label(t.text, t.position, t.source_id) for t in floor.labels]
     issues: list[Issue] = []
     tag = _floor_tag(floor)
     region = wall_region(floor.walls)
