@@ -48,7 +48,10 @@ def check_concept(ctx: Context) -> CheckResult:
                             [k.component_id, f.facade_id], [0, f.length], [k.u_start, k.u_end]))  # fmt: skip
         if f.floor_id in ctx.spans:
             base, top = ctx.spans[f.floor_id]
-            if k.z_bottom < base - slab - ctx.tol.level or k.z_top > top + ABOVE_FLOOR:
+            # Entrance steps start at the ground when their floor stands on it.
+            on_ground = k.component_type is C.STEPS and ctx.solid_spans[f.floor_id][0] < 0
+            lowest = 0.0 if on_ground else base - slab
+            if k.z_bottom < lowest - ctx.tol.level or k.z_top > top + ABOVE_FLOOR:
                 out.append(fail("ELEMENT_OFF_FLOOR", f"{k.component_id} is above or below its floor.",
                                 [k.component_id], [round(base - slab, 3), round(top, 3)], [k.z_bottom, k.z_top]))  # fmt: skip
         if k.host_opening_id and k.host_opening_id not in f.opening_ids:

@@ -48,7 +48,8 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
     slab = uabm.vertical.slab_thickness.value
     plinth = uabm.vertical.plinth_height.value
     treatment = {w: t.material_id for t in reversed(concept.facade_treatments) for w in t.wall_ids}
-    primary = concept.roofs[0].parapet_material_id if concept.roofs else concept.facade_treatments[0].material_id
+    on_floor = {f.facade_id: f.floor_id for f in uabm.facades}
+    finish = {on_floor[t.facade_id]: t.material_id for t in reversed(concept.facade_treatments)}
     mapping = {m.source_opening_id: m for m in concept.opening_mappings}
     floors = uabm.ordered_floors()
 
@@ -73,7 +74,7 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
                     component_type=C.WALL,
                     name=f"{'External' if external else 'Internal'} wall {wall.wall_id}",
                     solid=solid,
-                    material_id=treatment.get(wall.wall_id, primary) if external else "M-INTERIOR",
+                    material_id=treatment.get(wall.wall_id, finish[floor.floor_id]) if external else "M-INTERIOR",
                     origin_type=wall.provenance.origin_type,
                     source_id=wall.wall_id,
                     floor_id=floor.floor_id,
@@ -83,7 +84,7 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
         base, top = floor_span(uabm, floor)
         asm.add(
             Part(f"SLAB-{floor.floor_id}", C.SLAB, f"{floor.name} slab",
-                 prism(unary_union(slab_region(floor)), base - slab, base), primary, OriginType.DERIVED,
+                 prism(unary_union(slab_region(floor)), base - slab, base), finish[floor.floor_id], OriginType.DERIVED,
                  floor.floor_id, floor.floor_id)
         )  # fmt: skip
         if sits_on_ground(uabm, floor) and base - slab > 0.01:
@@ -96,7 +97,7 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
         for col in floor.columns:
             asm.add(
                 Part(f"COLUMN-{col.column_id}", C.COLUMN, f"Column {col.column_id}",
-                     prism(to_shapely(col.boundary), base, top - slab), primary, col.provenance.origin_type,
+                     prism(to_shapely(col.boundary), base, top - slab), finish[floor.floor_id], col.provenance.origin_type,
                      col.column_id, floor.floor_id)
             )  # fmt: skip
     outside = {o: f for f in uabm.facades for o in f.opening_ids}

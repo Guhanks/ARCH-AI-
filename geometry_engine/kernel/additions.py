@@ -19,7 +19,7 @@ WRAP = {C.BAND, C.CLADDING}
 def build_additions(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
     facades = {f.facade_id: f for f in uabm.facades}
     # Larger pieces first, so small overlaps at corners are cut from the smaller one.
-    order = [C.BALCONY, C.PORTAL, C.CANOPY, C.BAND, C.CLADDING, C.FIN, C.SUNSHADE, C.SCREEN, C.RAILING]
+    order = [C.STEPS, C.BALCONY, C.PORTAL, C.CANOPY, C.BAND, C.CLADDING, C.FIN, C.SUNSHADE, C.SCREEN, C.RAILING]
     for k in sorted(concept.components, key=lambda k: (order.index(k.component_type), k.component_id)):
         f = facades[k.facade_id]
         solid = _build(uabm, concept, f, k)
@@ -37,6 +37,8 @@ def _build(uabm: UABM, concept: ExteriorConcept, f: FacadeSegment, k: FacadeComp
         return _screen(f, k)
     if k.component_type is C.RAILING:
         return _railing(f, k)
+    if k.component_type is C.STEPS:
+        return _steps(f, k)
     solid = prism(ribbon(f.path, k.u_start, k.u_end, near, far), k.z_bottom, k.z_top)
     if k.component_type in WRAP and k.u_end > f.length - 0.001:
         corner = _corner(uabm, concept, f, k)
@@ -101,6 +103,19 @@ def _screen(f: FacadeSegment, k: FacadeComponent):
         # Rails reach back to the wall so the screen is fixed to something.
         solids.append(prism(ribbon(f.path, k.u_start, k.u_end, 0.0, near + 0.02), z, z + 0.04))
     return union(solids)
+
+
+def _steps(f: FacadeSegment, k: FacadeComponent):
+    risers = max(1, math.ceil((k.z_top - k.z_bottom) / 0.17 - 1e-9))
+    rise = (k.z_top - k.z_bottom) / risers
+    tread = 0.30
+    landing = k.projection - tread * (risers - 1)
+    blocks = [
+        prism(ribbon(f.path, k.u_start, k.u_end, k.offset, k.offset + landing + tread * i),
+              k.z_bottom, k.z_top - rise * i)
+        for i in range(risers)
+    ]  # fmt: skip
+    return union(blocks)
 
 
 def _railing(f: FacadeSegment, k: FacadeComponent):

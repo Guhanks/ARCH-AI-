@@ -43,7 +43,7 @@ def check_concept(ctx: Context) -> CheckResult:
             if inside > max(SMALL, 0.05 * plan.area):
                 out.append(fail("ELEMENT_IN_BUILDING", f"{k.component_id} runs into another part of the building.",
                                 [k.component_id], 0.0, round(inside, 3)))  # fmt: skip
-        if k.projection > MAX_UNSUPPORTED:
+        if k.projection > MAX_UNSUPPORTED and k.component_type is not C.STEPS:
             out.append(note("PROJECTION_NEEDS_REVIEW", f"{k.component_id} projects {k.projection:.2f} m. A structural "
                             "engineer must review it.", [k.component_id]))  # fmt: skip
     for cid, n in seen.items():

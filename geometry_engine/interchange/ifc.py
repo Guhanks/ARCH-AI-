@@ -39,6 +39,7 @@ CLASSES: dict[str, tuple[str, str | None]] = {
     C.PORTAL: ("IfcBuildingElementProxy", None),
     C.BALCONY: ("IfcSlab", "FLOOR"),
     C.RAILING: ("IfcRailing", "GUARDRAIL"),
+    C.STEPS: ("IfcStair", "STRAIGHT_RUN_STAIR"),
 }
 
 

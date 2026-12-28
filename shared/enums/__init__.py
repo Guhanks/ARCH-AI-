@@ -142,6 +142,7 @@ class ComponentType(StrEnum):
     PORTAL = "PORTAL"
     BALCONY = "BALCONY"
     RAILING = "RAILING"
+    STEPS = "STEPS"
 
 
 #: Components a designer may add. Everything else comes from the building itself.
@@ -156,6 +157,7 @@ FACADE_ADDITIONS = frozenset(
         ComponentType.PORTAL,
         ComponentType.BALCONY,
         ComponentType.RAILING,
+        ComponentType.STEPS,
     }
 )
 

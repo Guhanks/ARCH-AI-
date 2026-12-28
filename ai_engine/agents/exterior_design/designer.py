@@ -7,6 +7,7 @@ a wall or a level. Approval is not its decision: AACS checks the result.
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 
 from ai_engine.agents.exterior_design.styles import GLASS, INTERIOR, PLINTH, STYLES, Style
@@ -173,7 +174,7 @@ class _Designer:
                         pitch_degrees=25.0 if pitched else None,
                         ridge_along_x=(x1 - x0) >= (y1 - y0) if pitched else None,
                         material_id=self.s.roof.material_id,
-                        parapet_material_id=self.s.primary.material_id,
+                        parapet_material_id=self._wall_material(floor),
                     )
                 )
 
@@ -186,6 +187,9 @@ class _Designer:
             for o in self.u.floors
             if o is not floor
         )
+
+    def _wall_material(self, floor) -> str:
+        return (self.s.secondary if floor.level_index % 2 else self.s.primary).material_id
 
     def _parapet_height(self) -> float:
         if self.p.parapet_height is not None:
@@ -204,8 +208,8 @@ class _Designer:
             FacadeTreatment(
                 facade_id=f.facade_id,
                 wall_ids=f.wall_ids,
-                material_id=self.s.primary.material_id if front or f.is_courtyard or floor.level_index % 2 == 0
-                else self.s.secondary.material_id,
+                # Whole storeys share a colour so volumes read as volumes.
+                material_id=self._wall_material(floor),
                 note="courtyard face" if f.is_courtyard else (f.side.value.lower() if f.side else ""),
             )
         )  # fmt: skip
@@ -214,6 +218,8 @@ class _Designer:
         entrance = next((r for r in ops if r[0].opening_id == self.u.reasoning.main_entrance_id), None)
         if entrance:
             self._entrance(f, entrance, base, top - slab)
+        if sits_on_ground(self.u, floor) and not f.is_courtyard:
+            self._steps(f, ops)
         if self.p.sunshades:
             self._shades(f, ops, top - slab, entrance)
         if f.is_courtyard:
@@ -296,6 +302,26 @@ class _Designer:
                           self.s.canopy_depth, self.s.trim.material_id, "Shelters the main entrance.",
                           host=o.opening_id)  # fmt: skip
 
+    def _steps(self, f, ops) -> None:
+        """Doors above ground level need a way up. Treads are 0.30 m and risers at most 0.17 m."""
+        for o, u0, u1, sill, _ in ops:
+            if o.opening_type is OpeningType.WINDOW or o.same_as or sill < 0.10:
+                continue
+            risers = math.ceil(sill / 0.17)
+            depth = round(0.60 + 0.30 * (risers - 1), 2)  # a landing, then the treads
+            if depth > 3.0 or not self._add(
+                C.STEPS, f, max(0.0, u0 - 0.2), min(f.length, u1 + 0.2), 0.0, sill, depth, PLINTH.material_id,
+                f"{risers} risers climb {sill:.2f} m to {o.tag or o.opening_id}.", host=o.opening_id,
+            ):  # fmt: skip
+                self.c.assumptions.append(
+                    Assumption(
+                        assumption_id=f"A-STEPS-{o.opening_id}",
+                        statement=f"{o.tag or o.opening_id} is {sill:.2f} m above ground and there is no room for "
+                        "straight steps, so none are shown.",
+                        element_ids=[o.opening_id],
+                    )
+                )
+
     def _gaps(self, f, entry) -> list[float]:
         """Clear distance from the entrance to neighbouring openings."""
         _, u0, u1, *_ = entry
@@ -358,16 +384,19 @@ class _Designer:
 
     def _feature_bay(self, f, ops, base, ceiling, entrance) -> None:
         """Clad the widest stretch without openings, preferring the entrance side."""
-        edges = [EDGE, *(v for _, u0, u1, *_ in ops for v in (u0 - 0.35, u1 + 0.35)), f.length - EDGE]
-        for k in self.c.components:
-            if k.facade_id == f.facade_id and k.component_type is C.PORTAL:
-                edges += [k.u_start - 0.02, k.u_end + 0.02]
-        edges.sort()
-        blocked = [(u0 - 0.34, u1 + 0.34) for _, u0, u1, *_ in ops]
-        bays = [
-            (a, b) for a, b in zip(edges, edges[1:], strict=False)
-            if b - a >= 0.6 and not any(a < y and b > x for x, y in blocked)
+        portal = next(
+            (k for k in self.c.components if k.facade_id == f.facade_id and k.component_type is C.PORTAL), None
+        )
+        taken = [
+            (portal.u_start - 0.02, portal.u_end + 0.02) if portal and o.opening_id == portal.host_opening_id
+            else (u0 - 0.35, u1 + 0.35)
+            for o, u0, u1, *_ in ops
         ]  # fmt: skip
+        bays, last = [], EDGE
+        for x, y in [*sorted(taken), (f.length - EDGE, f.length)]:
+            if x - last >= 0.6:
+                bays.append((last, x))
+            last = max(last, y)
         if not bays:
             return
         middle = (entrance[1] + entrance[2]) / 2 if entrance else f.length / 2
