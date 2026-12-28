@@ -145,6 +145,15 @@ def reconstruct(
         vertical=VerticalInformation(levels=[FloorLevel(floor_id=f.floor_id) for f in floors]),
         issues=issues,
     )
+    if prims.source_kind == "RASTER":
+        uabm.issues.append(
+            Issue(
+                code="SCAN_NOT_REVIEWED",
+                severity=Severity.ERROR,
+                message="The plan came from a scan. Check every wall and opening, then confirm the review.",
+                needs_user=True,
+            )
+        )
     uabm.building.storeys = len(floors)
     return uabm
 

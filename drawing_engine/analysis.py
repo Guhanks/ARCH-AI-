@@ -20,6 +20,11 @@ def analyse(
     views = find_views(prims, roles, scale.metres_per_unit or prims.metres_per_unit)
     north = find_north(prims, roles)
 
+    if prims.source_kind == "RASTER":
+        issues.append(
+            _ask("SCAN_NEEDS_REVIEW", "This is a scan. Doors, curves and small details may be missing, so every "
+                 "wall and opening must be checked against the original.", Severity.WARNING)
+        )
     if not roles.has(LayerRole.WALL):
         issues.append(
             _ask("WALL_LAYER_UNKNOWN", "No layer was recognised as walls. Choose the wall layer.")

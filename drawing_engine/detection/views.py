@@ -60,6 +60,8 @@ def find_views(
     if not segments:
         return []
     boxes = _cluster(np.asarray(segments, dtype=float), metres_per_unit)
+    if not boxes:
+        return []
 
     titles = []
     for text in prims.texts:
@@ -67,12 +69,21 @@ def find_views(
         if found and roles.of(text.layer, text.block) is not LayerRole.IGNORE:
             titles.append((text, *found))
 
+    # A scan has no reliable scale, so gaps cannot be judged in metres. Its linework
+    # is one plan unless the sheet clearly names several.
+    scan = prims.source_kind == "RASTER"
+    if scan and len(titles) <= 1:
+        whole = boxes[0]
+        for box in boxes[1:]:
+            whole = _merge(whole, box)
+        boxes = [whole]
+
     # Attach each cluster to its nearest title, if one is reasonably close.
     grouped: dict[str, tuple[Box, tuple | None]] = {}
     for i, box in enumerate(boxes):
         size = max(box[2] - box[0], box[3] - box[1])
         best = min(titles, key=lambda t: _distance(box, t[0].position), default=None)
-        if best and _distance(box, best[0].position) <= 0.6 * size:
+        if best and (scan or _distance(box, best[0].position) <= 0.6 * size):
             key = best[0].id
         else:
             key, best = f"cluster-{i}", None

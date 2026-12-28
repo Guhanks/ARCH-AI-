@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "backend/tests", "adaptability_engine/tests"]
+filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning"]
 pythonpath = ["."]
 addopts = "-q"
 markers = [
