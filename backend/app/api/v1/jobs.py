@@ -21,6 +21,7 @@ router = APIRouter(tags=["jobs"])
 
 @router.get("/jobs/{job_id}")
 def get(job_id: str, user: CurrentUser) -> S.JobOut:
+    """Status, stages and open questions of one job."""
     with transaction() as db:
         return build.job(row_for(db, Job, job_id, user))
 

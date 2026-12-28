@@ -77,6 +77,7 @@ def list_all(project_id: str, user: CurrentUser) -> list[S.RevisionOut]:
 
 @router.get("/revisions/{revision_id}")
 def get(revision_id: str, user: CurrentUser) -> S.RevisionOut:
+    """One change request: what was understood, what changed and what stayed the same."""
     with transaction() as db:
         return build.revision(db, row_for(db, Revision, revision_id, user))
 
@@ -97,6 +98,7 @@ def accept(revision_id: str, body: S.ApproveConcept, user: CurrentUser) -> S.Rev
 
 @router.post("/revisions/{revision_id}/discard")
 def discard(revision_id: str, body: S.DecisionIn, user: CurrentUser) -> S.RevisionOut:
+    """Drop the changed design. The current version stays."""
     with transaction() as db:
         row, waiting = _ready(db, revision_id, user)
         concepts.reject(db, db.get(DesignConcept, row.result_version), user, body.note)

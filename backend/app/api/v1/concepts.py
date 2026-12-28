@@ -23,6 +23,7 @@ EDITOR = ProjectRole.EDITOR
 
 @router.post("/concepts/generate", status_code=202)
 def generate(body: S.ConceptsIn, user: CurrentUser) -> S.JobOut:
+    """Design exteriors for an approved building. Every design is checked before it is shown."""
     with transaction() as db:
         version = row_for(db, BuildingVersion, body.building_id, user, EDITOR)
         if version.status != "APPROVED":
@@ -48,6 +49,7 @@ def list_all(project_id: str, user: CurrentUser) -> list[S.ConceptOut]:
 
 @router.get("/concepts/{concept_id}")
 def get(concept_id: str, user: CurrentUser) -> S.ConceptDetail:
+    """One design with its check report, assumptions and sources."""
     with transaction() as db:
         return build.concept_detail(db, row_for(db, DesignConcept, concept_id, user))
 
@@ -65,6 +67,7 @@ def check(concept_id: str, user: CurrentUser) -> GateReport:
 
 @router.post("/concepts/{concept_id}/approve")
 def approve(concept_id: str, body: S.ApproveConcept, user: CurrentUser) -> S.ConceptDetail:
+    """Approve a design that passed the check. Every open assumption must be accepted by name."""
     with transaction() as db:
         row = row_for(db, DesignConcept, concept_id, user, EDITOR)
         if jobs.waiting_revision(db, row.id):
@@ -75,6 +78,7 @@ def approve(concept_id: str, body: S.ApproveConcept, user: CurrentUser) -> S.Con
 
 @router.post("/concepts/{concept_id}/reject")
 def reject(concept_id: str, body: S.DecisionIn, user: CurrentUser) -> S.ConceptDetail:
+    """Turn a design down. It stays in the history."""
     with transaction() as db:
         row = row_for(db, DesignConcept, concept_id, user, EDITOR)
         if jobs.waiting_revision(db, row.id):

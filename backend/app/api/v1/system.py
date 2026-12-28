@@ -21,6 +21,7 @@ router = APIRouter(tags=["system"])
 
 @router.get("/system")
 def system() -> S.SystemOut:
+    """What this installation offers, readable without an account."""
     s = get_settings()
     return S.SystemOut(
         ai_available=s.ai_available, ai_design_model=s.gemini_design_model if s.ai_available else None,
@@ -30,6 +31,7 @@ def system() -> S.SystemOut:
 
 @root.get("/health/live")
 def live() -> dict[str, str]:
+    """The API process is up. Says nothing about the other parts."""
     return {"status": "ok"}
 
 

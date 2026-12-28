@@ -45,6 +45,7 @@ def upload(project_id: Annotated[str, Form()], file: Annotated[UploadFile, File(
 
 @router.get("/projects/{project_id}/drawings")
 def list_all(project_id: str, user: CurrentUser) -> list[S.DrawingOut]:
+    """All drawings, in the order they were uploaded."""
     with transaction() as db:
         project_for(db, project_id, user)
         rows = db.scalars(select(Drawing).where(Drawing.project_id == project_id).order_by(Drawing.created_at, Drawing.page))
@@ -53,12 +54,14 @@ def list_all(project_id: str, user: CurrentUser) -> list[S.DrawingOut]:
 
 @router.get("/drawings/{drawing_id}")
 def get(drawing_id: str, user: CurrentUser) -> S.DrawingDetail:
+    """One drawing: what was found, what was confirmed and what is still open."""
     with transaction() as db:
         return build.drawing_detail(row_for(db, Drawing, drawing_id, user))
 
 
 @router.patch("/drawings/{drawing_id}")
 def update(drawing_id: str, body: S.DrawingPatch, user: CurrentUser) -> S.DrawingOut:
+    """Rename a drawing, or leave it out of the building. The original file never changes."""
     with transaction() as db:
         drawing = row_for(db, Drawing, drawing_id, user, EDITOR)
         given = body.model_dump(exclude_unset=True, exclude_none=True)
@@ -71,6 +74,7 @@ def update(drawing_id: str, body: S.DrawingPatch, user: CurrentUser) -> S.Drawin
 
 @router.get("/drawings/{drawing_id}/preview")
 def preview(drawing_id: str, user: CurrentUser) -> S.DrawingPreview:
+    """Simplified linework to draw on screen, with the layer of every line."""
     with transaction() as db:
         drawing = row_for(db, Drawing, drawing_id, user)
     if not drawing.primitives_path:
@@ -80,6 +84,7 @@ def preview(drawing_id: str, user: CurrentUser) -> S.DrawingPreview:
 
 @router.get("/drawings/{drawing_id}/original")
 def original(drawing_id: str, user: CurrentUser) -> Response:
+    """The uploaded file, byte for byte."""
     with transaction() as db:
         drawing = row_for(db, Drawing, drawing_id, user)
     return Response(storage.get(drawing.file.path), media_type="application/octet-stream",
@@ -88,6 +93,7 @@ def original(drawing_id: str, user: CurrentUser) -> Response:
 
 @router.post("/drawings/{drawing_id}/analyse", status_code=202)
 def analyse(drawing_id: str, user: CurrentUser) -> S.JobOut:
+    """Read the drawing again."""
     with transaction() as db:
         drawing = row_for(db, Drawing, drawing_id, user, EDITOR)
         busy = newest(db, Job, Job.subject_id == drawing.id, Job.status.in_((JobStatus.QUEUED, JobStatus.RUNNING)))
@@ -117,6 +123,7 @@ def reconstruct(drawing_id: str, user: CurrentUser) -> S.JobOut:
 
 @router.post("/projects/{project_id}/reconstruct", status_code=202)
 def reconstruct_project(project_id: str, user: CurrentUser) -> S.JobOut:
+    """Rebuild the building from all confirmed drawings. Says at once what is missing."""
     with transaction() as db:
         project_for(db, project_id, user, EDITOR)
         drawings.sheets(db, project_id)  # says at once what is missing

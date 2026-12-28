@@ -28,6 +28,7 @@ EDITOR = ProjectRole.EDITOR
 
 @router.post("/models/generate", status_code=202)
 def generate(body: S.ModelIn, user: CurrentUser) -> S.JobOut:
+    """Build the 3D model of an approved design and measure it against the drawing."""
     with transaction() as db:
         concept = row_for(db, DesignConcept, body.concept_id, user, EDITOR)
         if concept.status != "APPROVED":
@@ -56,12 +57,14 @@ def list_all(project_id: str, user: CurrentUser) -> list[S.ModelOut]:
 
 @router.get("/models/{model_id}")
 def get(model_id: str, user: CurrentUser) -> S.ModelDetail:
+    """One model: its parts, materials and validation reports."""
     with transaction() as db:
         return build.model_detail(db, row_for(db, GeometryModel, model_id, user))
 
 
 @router.get("/models/{model_id}/glb")
 def glb(model_id: str, user: CurrentUser) -> Response:
+    """The model file that was validated."""
     with transaction() as db:
         row = row_for(db, GeometryModel, model_id, user)
     return Response(storage.get(row.artifact_path), media_type="model/gltf-binary",
@@ -89,6 +92,7 @@ def validate(model_id: str, user: CurrentUser) -> ModelValidationReport:
 # -- renders ---------------------------------------------------------------------
 @router.post("/models/{model_id}/render", status_code=202)
 def render(model_id: str, body: S.RenderIn, user: CurrentUser) -> S.RenderOut:
+    """Render views of a validated model."""
     with transaction() as db:
         model = row_for(db, GeometryModel, model_id, user, EDITOR)
         out = start_render(db, model, body.model_dump(mode="json"), user.id)
@@ -123,6 +127,7 @@ def renders(project_id: str, user: CurrentUser) -> list[S.RenderOut]:
 
 @router.get("/renders/{asset_id}/image")
 def image(asset_id: str, user: CurrentUser) -> Response:
+    """One rendered image."""
     with transaction() as db:
         asset = db.get(RenderAsset, asset_id)
         if asset is None:
@@ -169,6 +174,7 @@ def exports(project_id: str, user: CurrentUser) -> list[S.ExportOut]:
 
 @router.get("/exports/{export_id}/download")
 def download(export_id: str, user: CurrentUser) -> Response:
+    """The finished package as a ZIP file."""
     with transaction() as db:
         row = row_for(db, Export, export_id, user)
         if row.status != "SUCCEEDED":

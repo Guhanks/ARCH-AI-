@@ -25,6 +25,7 @@ def _token(user: User) -> S.TokenOut:
 
 @router.post("/register", status_code=201)
 def register(body: S.Register, request: Request) -> S.TokenOut:
+    """Make an account and log in. Switched off unless ALLOW_REGISTRATION is true."""
     if not get_settings().allow_registration:
         raise Forbidden("New accounts are switched off. Ask the administrator.")
     limit(request, "register", "", get_settings().registrations_per_quarter_hour)
@@ -42,6 +43,7 @@ def register(body: S.Register, request: Request) -> S.TokenOut:
 
 @router.post("/login")
 def login(body: S.Login, request: Request) -> S.TokenOut:
+    """Get an access token. Ten attempts per address and account in 15 minutes."""
     limit(request, "login", body.email, 10)
     with transaction() as db:
         user = db.scalars(select(User).where(func.lower(User.email) == body.email.lower())).first()
@@ -54,4 +56,5 @@ def login(body: S.Login, request: Request) -> S.TokenOut:
 
 @router.get("/me")
 def me(user: CurrentUser) -> S.UserOut:
+    """The person this token belongs to."""
     return S.UserOut.model_validate(user)

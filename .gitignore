@@ -13,3 +13,5 @@ frontend/test-results/
 frontend/playwright-report/
 .env.prod
 backups/
+tests/golden/real/*
+!tests/golden/real/README.md

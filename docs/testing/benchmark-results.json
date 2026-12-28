@@ -1,0 +1,122 @@
+{
+  "made": "2026-12-28 08:30 UTC",
+  "python": "3.12.10",
+  "seconds": 15.6,
+  "benchmark_plans": 15,
+  "metrics": {
+    "wall_precision": {
+      "title": "Walls found that are real",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 306,
+      "met": true
+    },
+    "wall_recall": {
+      "title": "Real walls that were found",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 306,
+      "met": true
+    },
+    "opening_recall": {
+      "title": "Doors and windows found, right type and size",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 324,
+      "met": true
+    },
+    "opening_precision": {
+      "title": "Doors and windows found that are real",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 324,
+      "met": true
+    },
+    "room_accuracy": {
+      "title": "Rooms with the right name and place",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 126,
+      "met": true
+    },
+    "dimension_accuracy": {
+      "title": "Written dimensions read correctly (DXF)",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 78,
+      "met": true
+    },
+    "scale_accuracy": {
+      "title": "Scale worked out correctly without help",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 30,
+      "met": true
+    },
+    "geometry_deviation_mm": {
+      "title": "Largest footprint error",
+      "value": 2.01,
+      "unit": "mm",
+      "target": 12.0,
+      "samples": 30,
+      "met": true
+    },
+    "orientation_accuracy": {
+      "title": "North arrow read within 0.5 degrees",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 30,
+      "met": true
+    },
+    "false_approval_rate": {
+      "title": "Broken designs and models approved",
+      "value": 0.0,
+      "unit": "%",
+      "target": 0.0,
+      "samples": 644,
+      "met": true
+    },
+    "false_rejection_rate": {
+      "title": "Good designs and models refused",
+      "value": 0.0,
+      "unit": "%",
+      "target": 0.0,
+      "samples": 120,
+      "met": true
+    },
+    "model_completeness": {
+      "title": "Expected parts present in the model file",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 2408,
+      "met": true
+    },
+    "export_success": {
+      "title": "Exports that read back identical",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 240,
+      "met": true
+    },
+    "revision_preservation": {
+      "title": "Parts outside an edit left identical",
+      "value": 100.0,
+      "unit": "%",
+      "target": 100.0,
+      "samples": 384,
+      "met": true
+    }
+  },
+  "misses": [],
+  "real_drawings": []
+}

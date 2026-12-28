@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register */
+        /**
+         * Register
+         * @description Make an account and log in. Switched off unless ALLOW_REGISTRATION is true.
+         */
         post: operations["register_api_v1_auth_register_post"];
         delete?: never;
         options?: never;
@@ -30,7 +33,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
+        /**
+         * Login
+         * @description Get an access token. Ten attempts per address and account in 15 minutes.
+         */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
         options?: never;
@@ -45,7 +51,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description The person this token belongs to.
+         */
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
         post?: never;
@@ -62,10 +71,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List All */
+        /**
+         * List All
+         * @description Projects you belong to, last changed first.
+         */
         get: operations["list_all_api_v1_projects_get"];
         put?: never;
-        /** Create */
+        /**
+         * Create
+         * @description Start a project. Whoever makes it becomes its owner.
+         */
         post: operations["create_api_v1_projects_post"];
         delete?: never;
         options?: never;
@@ -80,14 +95,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One project and your role in it.
+         */
         get: operations["get_api_v1_projects__project_id__get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Update */
+        /**
+         * Update
+         * @description Rename or archive a project, or allow AI in it. Owners only.
+         */
         patch: operations["update_api_v1_projects__project_id__patch"];
         trace?: never;
     };
@@ -98,7 +119,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Steps */
+        /**
+         * Steps
+         * @description How far the project is, step by step.
+         */
         get: operations["steps_api_v1_projects__project_id__steps_get"];
         put?: never;
         post?: never;
@@ -115,7 +139,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Activity */
+        /**
+         * Activity
+         * @description Who did what and when, newest first.
+         */
         get: operations["activity_api_v1_projects__project_id__activity_get"];
         put?: never;
         post?: never;
@@ -132,9 +159,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Members */
+        /**
+         * Members
+         * @description Everyone in the project and their roles.
+         */
         get: operations["members_api_v1_projects__project_id__members_get"];
-        /** Set Member */
+        /**
+         * Set Member
+         * @description Add someone who has an account, or change their role. Owners only.
+         */
         put: operations["set_member_api_v1_projects__project_id__members_put"];
         post?: never;
         delete?: never;
@@ -153,7 +186,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove Member */
+        /**
+         * Remove Member
+         * @description Take someone out of the project. One owner always remains.
+         */
         delete: operations["remove_member_api_v1_projects__project_id__members__user_id__delete"];
         options?: never;
         head?: never;
@@ -187,7 +223,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List All */
+        /**
+         * List All
+         * @description All drawings, in the order they were uploaded.
+         */
         get: operations["list_all_api_v1_projects__project_id__drawings_get"];
         put?: never;
         post?: never;
@@ -204,14 +243,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One drawing: what was found, what was confirmed and what is still open.
+         */
         get: operations["get_api_v1_drawings__drawing_id__get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Update */
+        /**
+         * Update
+         * @description Rename a drawing, or leave it out of the building. The original file never changes.
+         */
         patch: operations["update_api_v1_drawings__drawing_id__patch"];
         trace?: never;
     };
@@ -222,7 +267,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview */
+        /**
+         * Preview
+         * @description Simplified linework to draw on screen, with the layer of every line.
+         */
         get: operations["preview_api_v1_drawings__drawing_id__preview_get"];
         put?: never;
         post?: never;
@@ -239,7 +287,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Original */
+        /**
+         * Original
+         * @description The uploaded file, byte for byte.
+         */
         get: operations["original_api_v1_drawings__drawing_id__original_get"];
         put?: never;
         post?: never;
@@ -258,7 +309,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Analyse */
+        /**
+         * Analyse
+         * @description Read the drawing again.
+         */
         post: operations["analyse_api_v1_drawings__drawing_id__analyse_post"];
         delete?: never;
         options?: never;
@@ -315,7 +369,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reconstruct Project */
+        /**
+         * Reconstruct Project
+         * @description Rebuild the building from all confirmed drawings. Says at once what is missing.
+         */
         post: operations["reconstruct_project_api_v1_projects__project_id__reconstruct_post"];
         delete?: never;
         options?: never;
@@ -350,7 +407,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One building version with its facades, open points and what may be done next.
+         */
         get: operations["get_api_v1_buildings__building_id__get"];
         put?: never;
         post?: never;
@@ -367,7 +427,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Geometry */
+        /**
+         * Geometry
+         * @description The whole building model (UABM) of one version.
+         */
         get: operations["geometry_api_v1_buildings__building_id__geometry_get"];
         put?: never;
         post?: never;
@@ -386,7 +449,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Classify */
+        /**
+         * Classify
+         * @description Work out the outline, wings and complexity again from the geometry. Nothing is saved.
+         */
         post: operations["classify_api_v1_buildings__building_id__classify_post"];
         delete?: never;
         options?: never;
@@ -442,7 +508,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Heights */
+        /**
+         * Set Heights
+         * @description Confirm floor heights, sills and heads. Saves a new version.
+         */
         put: operations["set_heights_api_v1_buildings__building_id__heights_put"];
         post?: never;
         delete?: never;
@@ -459,7 +528,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Site */
+        /**
+         * Set Site
+         * @description Set the building type and what is known about the site. Saves a new version.
+         */
         put: operations["set_site_api_v1_buildings__building_id__site_put"];
         post?: never;
         delete?: never;
@@ -475,7 +547,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Orientation */
+        /**
+         * Orientation
+         * @description North, front, and the evidence for them.
+         */
         get: operations["orientation_api_v1_orientation__building_id__get"];
         put?: never;
         post?: never;
@@ -498,7 +573,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Set Orientation */
+        /**
+         * Set Orientation
+         * @description Confirm north and the front, or say that north is not known. Saves a new version.
+         */
         patch: operations["set_orientation_api_v1_orientation__building_id__confirm_patch"];
         trace?: never;
     };
@@ -531,7 +609,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate */
+        /**
+         * Generate
+         * @description Design exteriors for an approved building. Every design is checked before it is shown.
+         */
         post: operations["generate_api_v1_concepts_generate_post"];
         delete?: never;
         options?: never;
@@ -566,7 +647,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One design with its check report, assumptions and sources.
+         */
         get: operations["get_api_v1_concepts__concept_id__get"];
         put?: never;
         post?: never;
@@ -605,7 +689,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Approve a design that passed the check. Every open assumption must be accepted by name.
+         */
         post: operations["approve_api_v1_concepts__concept_id__approve_post"];
         delete?: never;
         options?: never;
@@ -622,7 +709,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Turn a design down. It stays in the history.
+         */
         post: operations["reject_api_v1_concepts__concept_id__reject_post"];
         delete?: never;
         options?: never;
@@ -639,7 +729,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate */
+        /**
+         * Generate
+         * @description Build the 3D model of an approved design and measure it against the drawing.
+         */
         post: operations["generate_api_v1_models_generate_post"];
         delete?: never;
         options?: never;
@@ -674,7 +767,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One model: its parts, materials and validation reports.
+         */
         get: operations["get_api_v1_models__model_id__get"];
         put?: never;
         post?: never;
@@ -691,7 +787,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Glb */
+        /**
+         * Glb
+         * @description The model file that was validated.
+         */
         get: operations["glb_api_v1_models__model_id__glb_get"];
         put?: never;
         post?: never;
@@ -730,7 +829,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Render */
+        /**
+         * Render
+         * @description Render views of a validated model.
+         */
         post: operations["render_api_v1_models__model_id__render_post"];
         delete?: never;
         options?: never;
@@ -765,7 +867,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Image */
+        /**
+         * Image
+         * @description One rendered image.
+         */
         get: operations["image_api_v1_renders__asset_id__image_get"];
         put?: never;
         post?: never;
@@ -822,7 +927,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download */
+        /**
+         * Download
+         * @description The finished package as a ZIP file.
+         */
         get: operations["download_api_v1_exports__export_id__download_get"];
         put?: never;
         post?: never;
@@ -899,7 +1007,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description One change request: what was understood, what changed and what stayed the same.
+         */
         get: operations["get_api_v1_revisions__revision_id__get"];
         put?: never;
         post?: never;
@@ -938,7 +1049,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Discard */
+        /**
+         * Discard
+         * @description Drop the changed design. The current version stays.
+         */
         post: operations["discard_api_v1_revisions__revision_id__discard_post"];
         delete?: never;
         options?: never;
@@ -953,7 +1067,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get */
+        /**
+         * Get
+         * @description Status, stages and open questions of one job.
+         */
         get: operations["get_api_v1_jobs__job_id__get"];
         put?: never;
         post?: never;
@@ -1010,7 +1127,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** System */
+        /**
+         * System
+         * @description What this installation offers, readable without an account.
+         */
         get: operations["system_api_v1_system_get"];
         put?: never;
         post?: never;
@@ -1027,7 +1147,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live */
+        /**
+         * Live
+         * @description The API process is up. Says nothing about the other parts.
+         */
         get: operations["live_health_live_get"];
         put?: never;
         post?: never;

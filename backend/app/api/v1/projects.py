@@ -20,6 +20,7 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 @router.post("", status_code=201)
 def create(body: S.ProjectIn, user: CurrentUser) -> S.ProjectOut:
+    """Start a project. Whoever makes it becomes its owner."""
     with transaction() as db:
         project = Project(name=body.name, type=body.type, allow_ai=body.allow_ai, created_by=user.id)
         db.add(project)
@@ -32,6 +33,7 @@ def create(body: S.ProjectIn, user: CurrentUser) -> S.ProjectOut:
 
 @router.get("")
 def list_all(user: CurrentUser, status: str = "ACTIVE") -> list[S.ProjectCard]:
+    """Projects you belong to, last changed first."""
     with transaction() as db:
         rows = db.execute(
             select(Project, ProjectMember.role).join(ProjectMember, ProjectMember.project_id == Project.id)
@@ -54,6 +56,7 @@ def list_all(user: CurrentUser, status: str = "ACTIVE") -> list[S.ProjectCard]:
 
 @router.get("/{project_id}")
 def get(project_id: str, user: CurrentUser) -> S.ProjectOut:
+    """One project and your role in it."""
     with transaction() as db:
         project = project_for(db, project_id, user)
         return build.project(project, role_of(db, project_id, user.id))
@@ -61,6 +64,7 @@ def get(project_id: str, user: CurrentUser) -> S.ProjectOut:
 
 @router.patch("/{project_id}")
 def update(project_id: str, body: S.ProjectPatch, user: CurrentUser) -> S.ProjectOut:
+    """Rename or archive a project, or allow AI in it. Owners only."""
     given = body.model_dump(exclude_unset=True)
     with transaction() as db:
         project = project_for(db, project_id, user, ProjectRole.OWNER)
@@ -75,6 +79,7 @@ def update(project_id: str, body: S.ProjectPatch, user: CurrentUser) -> S.Projec
 
 @router.get("/{project_id}/steps")
 def steps(project_id: str, user: CurrentUser) -> list[S.Step]:
+    """How far the project is, step by step."""
     with transaction() as db:
         project_for(db, project_id, user)
         return overview.steps(db, project_id)
@@ -82,6 +87,7 @@ def steps(project_id: str, user: CurrentUser) -> list[S.Step]:
 
 @router.get("/{project_id}/activity")
 def activity(project_id: str, user: CurrentUser, limit: int = Query(50, ge=1, le=200), before: int | None = None) -> list[S.ActivityOut]:
+    """Who did what and when, newest first."""
     with transaction() as db:
         project_for(db, project_id, user)
         query = select(AuditLog, User.name).outerjoin(User, User.id == AuditLog.user_id).where(AuditLog.project_id == project_id)
@@ -96,6 +102,7 @@ def activity(project_id: str, user: CurrentUser, limit: int = Query(50, ge=1, le
 
 @router.get("/{project_id}/members")
 def members(project_id: str, user: CurrentUser) -> list[S.MemberOut]:
+    """Everyone in the project and their roles."""
     with transaction() as db:
         project_for(db, project_id, user)
         return _members(db, project_id)
@@ -103,6 +110,7 @@ def members(project_id: str, user: CurrentUser) -> list[S.MemberOut]:
 
 @router.put("/{project_id}/members")
 def set_member(project_id: str, body: S.MemberIn, user: CurrentUser) -> list[S.MemberOut]:
+    """Add someone who has an account, or change their role. Owners only."""
     with transaction() as db:
         project_for(db, project_id, user, ProjectRole.OWNER)
         person = db.scalars(select(User).where(func.lower(User.email) == body.email.lower())).first()
@@ -123,6 +131,7 @@ def set_member(project_id: str, body: S.MemberIn, user: CurrentUser) -> list[S.M
 
 @router.delete("/{project_id}/members/{user_id}")
 def remove_member(project_id: str, user_id: str, user: CurrentUser) -> list[S.MemberOut]:
+    """Take someone out of the project. One owner always remains."""
     with transaction() as db:
         project_for(db, project_id, user, ProjectRole.OWNER)
         member = db.get(ProjectMember, (project_id, user_id))
