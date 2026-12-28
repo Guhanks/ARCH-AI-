@@ -19,7 +19,7 @@ def _hide(_, __, event: dict) -> dict:
 
 def configure(level: str = "INFO") -> None:
     logging.basicConfig(stream=sys.stdout, level=level, format="%(message)s", force=True)
-    for noisy in ("botocore", "boto3", "urllib3", "httpx", "RapidOCR", "matplotlib"):
+    for noisy in ("botocore", "boto3", "urllib3", "httpx", "httpx2", "RapidOCR", "matplotlib", "ezdxf", "alembic"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     structlog.configure(
         processors=[
@@ -36,4 +36,4 @@ def configure(level: str = "INFO") -> None:
 
 
 def get_logger(name: str):
-    return structlog.get_logger(logger=name)
+    return structlog.get_logger(component=name)
