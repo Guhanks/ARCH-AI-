@@ -205,7 +205,7 @@ def models(name: str, style: str) -> tuple[Tally, list[str]]:
     expected = {f"WALL-{w}" for w in u.walls()} | {f"SLAB-{f.floor_id}" for f in u.floors}
     # A doorway in a wall shared by two split levels is on both plans but is one door.
     expected |= {f"{o.opening_type.value}-{o.same_as or i}" for i, o in u.openings().items()}
-    expected |= {r.roof_id for r in c.roofs} | {k.component_id for k in c.components}
+    expected |= {r.roof_id for r in c.roofs} | {k.component_id for k in c.components} | {e.element_id for e in c.elements}
     there = read_glb(glb).keys()
     missing = {i for i in expected if i not in there and not any(p.startswith(f"{i}-") for p in there)}
     notes += [f"{name} {style}: {i} is missing from the model" for i in sorted(missing)]

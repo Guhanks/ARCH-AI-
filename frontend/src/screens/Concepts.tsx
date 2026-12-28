@@ -65,7 +65,8 @@ function Detail({ c }: { c: ConceptDetail }) {
   const [side, setSide] = useState<Side>("FRONT");
   const d = c.concept;
   const count = new Map<string, number>();
-  for (const k of d.components) count.set(k.component_type, (count.get(k.component_type) ?? 0) + 1);
+  const around = d.elements.filter((e) => e.group === "SETTING");
+  for (const k of [...d.components, ...d.elements.filter((e) => e.group !== "SETTING")]) count.set(k.component_type, (count.get(k.component_type) ?? 0) + 1);
   const roof = d.roofs[0];
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[1fr_440px]">
@@ -85,6 +86,7 @@ function Detail({ c }: { c: ConceptDetail }) {
           <Facts items={[
             ["Style", word(c.style)], ["Roof", roof ? `${word(roof.roof_type)}${roof.pitch_degrees ? `, ${roof.pitch_degrees}°` : ""}` : "–"], ["Parapet", roof?.parapet_height ? metres(roof.parapet_height) : "None"],
             ["Added parts", [...count].map(([k, n]) => `${n} × ${word(k).toLowerCase()}`).join(", ") || "None"],
+            ["Around the house", around.length ? "Boundary wall, gate, paving and road, for presentation only" : "Nothing"],
             ["Made by", c.generator === "AI" ? `AI (${c.generator_model}), placed by rules` : "Rule-based designer"],
           ]} />
           <ul className="mt-4 space-y-1.5">{d.materials.map((m) => <li key={m.material_id} className="flex items-center gap-2.5"><span className="size-6 rounded border border-line" style={{ background: m.base_color }} aria-hidden /><span className="flex-1">{m.name}</span><span className="num text-sm text-soft">{m.base_color}</span></li>)}</ul>
@@ -115,7 +117,7 @@ function Ask({ building, done }: { building: Building; done: () => void }) {
     <form className="space-y-4" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
-      send.mutate({ styles, roof_type: f.get("roof") || null, primary_color: main, accent_color: accent, parapet_height: f.get("parapet") ? Number(f.get("parapet")) : null, sunshades: f.get("sunshades") === "on", notes: f.get("notes") });
+      send.mutate({ styles, roof_type: f.get("roof") || null, primary_color: main, accent_color: accent, parapet_height: f.get("parapet") ? Number(f.get("parapet")) : null, sunshades: f.get("sunshades") === "on", stair_tower: f.get("stair_tower") === "on", setting: f.get("setting") === "on", notes: f.get("notes") });
     }}>
       <fieldset><legend className="mb-1 font-medium">Styles</legend>
         {STYLES.map(([s, note]) => <Tick key={s} label={word(s)} note={note} checked={styles.includes(s)} onChange={(e) => setStyles(e.target.checked ? [...styles, s] : styles.filter((x) => x !== s))} />)}
@@ -125,7 +127,11 @@ function Ask({ building, done }: { building: Building; done: () => void }) {
         <div><label htmlFor="parapet" className="mb-1 block text-sm font-medium">Parapet height</label><div className="relative"><input id="parapet" name="parapet" type="number" min="0" max="2" step="0.05" placeholder="As entered" className="num min-h-10 w-full rounded border border-line px-2.5 pr-9" /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-soft">m</span></div></div>
         <Color label="Main wall colour" value={main} onChange={setMain} /><Color label="Accent colour" value={accent} onChange={setAccent} />
       </div>
-      <Tick name="sunshades" defaultChecked label="Add sunshades over windows" />
+      <fieldset><legend className="mb-1 font-medium">Add</legend>
+        <Tick name="sunshades" defaultChecked label="Sunshades over windows" />
+        <Tick name="stair_tower" defaultChecked label="Stair tower" note="Where the plan shows a stair in front of the house. In the two modern styles with a flat roof." />
+        <Tick name="setting" defaultChecked label="Boundary wall, gate and road" note="They show the house in its street and are no part of the building." />
+      </fieldset>
       <div><label htmlFor="notes" className="mb-1 block text-sm font-medium">Notes{!ai && <span className="font-normal text-soft">, kept with the design but only read by the AI designer</span>}</label><textarea id="notes" name="notes" rows={2} maxLength={2000} className="w-full rounded border border-line px-2.5 py-2" /></div>
       <Problem error={send.error} />
       <div className="flex items-center justify-between gap-3"><span className="text-sm text-soft">{ai ? `Designed with ${system?.ai_design_model}` : "Designed by rules, without an AI service"}</span><Button type="submit" tone="main" busy={send.isPending} disabled={!styles.length}>{`Generate ${plural(styles.length, "design")}`}</Button></div>

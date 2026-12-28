@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from ai_engine.agents.exterior_design.designer import design
+from ai_engine.agents.exterior_design.styles import STYLES
 from ai_engine.agents.exterior_design.wording import intent
 from revision_engine import component_selector as select
-from revision_engine.vocabulary import DEFAULT_COLOR
+from revision_engine.vocabulary import DEFAULT_COLOR, GROUP_NAMES
 from shared.contracts.building import UABM
 from shared.contracts.common import Assumption
 from shared.contracts.concept import DesignPreferences, ExteriorConcept, MaterialSpec
@@ -36,6 +37,8 @@ def apply(uabm: UABM, concept: ExteriorConcept, plan: RevisionPlan, new_id: str)
 
 
 def _facade_material(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
+    if change.element_group:
+        return _element_material(c, change)
     on = select.facades(change, uabm)
     if not on:
         raise CannotApply("No facade matches that description.")
@@ -56,6 +59,20 @@ def _facade_material(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> 
             for r in c.roofs:
                 if r.floor_id == floor.floor_id:
                     r.parapet_material_id = material
+    return c
+
+
+def _element_material(c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
+    chosen = select.elements(change, c)
+    if not chosen:
+        raise CannotApply("Nothing in this design matches that description.")
+    if not (change.color or change.texture or change.material_id):
+        raise CannotApply("Say which material or colour to use.")
+    material = change.material_id or _material(c, change, c.material(chosen[0].material_id)).material_id
+    if c.material(material) is None:
+        raise CannotApply(f"{material} is not a material in this design.")
+    for e in chosen:
+        e.material_id = material
     return c
 
 
@@ -112,9 +129,14 @@ def _parapet(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> Exterior
 def _roof_type(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
     if change.roof_type is None:
         raise CannotApply("Say which roof type to use: flat, gable or hip.")
+    if change.roof_type is not RoofType.FLAT and any(e.group != "SETTING" for e in c.elements):
+        raise CannotApply(
+            "The stair tower and the portico of this design belong to a flat roof. "
+            "Ask for the tropical or the traditional style to get a pitched roof."
+        )
     parapet = max((r.parapet_height for r in c.roofs), default=0.0) or None
     fresh = design(uabm, c.building_version, c.concept_id, c.style,
-                   DesignPreferences(roof_type=change.roof_type, parapet_height=parapet))  # fmt: skip
+                   DesignPreferences(roof_type=change.roof_type, parapet_height=parapet, **_kept(c)))  # fmt: skip
     old = {r.roof_id: r for r in c.roofs}
     if not any(r.roof_type is change.roof_type for r in fresh.roofs):
         raise CannotApply(f"A {change.roof_type.value.lower()} roof does not fit the outline of this building.")
@@ -131,10 +153,106 @@ def _roof_type(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> Exteri
     return c
 
 
+def _kept(c: ExteriorConcept) -> dict:
+    """Preferences that keep what the user has already taken out of this design."""
+    groups = {e.group for e in c.elements}
+    return {"stair_tower": "STAIR_TOWER" in groups or not STYLES[c.style].modern, "setting": "SETTING" in groups}
+
+
+def _place(k) -> tuple:
+    return k.component_type, k.facade_id, *(round(x, 3) for x in (k.u_start, k.u_end, k.z_bottom, k.z_top))
+
+
+def _tower(uabm: UABM, c: ExteriorConcept, wanted: bool) -> ExteriorConcept:
+    """Put the stair tower up or take it away. The portico and the roof edge next to it follow."""
+    flat = next((r.roof_type for r in c.roofs), RoofType.FLAT)
+    around = _kept(c)["setting"]
+    was, new = (
+        design(uabm, c.building_version, c.concept_id, c.style, DesignPreferences(roof_type=flat, stair_tower=t, setting=around))
+        for t in (not wanted, wanted)
+    )
+    if any(e.group == "STAIR_TOWER" for e in new.elements) is not wanted:
+        raise CannotApply("A stair tower needs a stair drawn against the front of the house, a flat roof and a modern style.")
+    # The ground closes up where the tower stood, so the surroundings are laid out again too.
+    finish = {e.element_id: e.material_id for e in c.elements}
+    taken = {e.element_id for e in was.elements} - finish.keys()
+    c.elements = [e for e in new.elements if e.element_id not in taken]
+    for e in c.elements:
+        e.material_id = finish.get(e.element_id, e.material_id)
+    known = {m.material_id for m in c.materials}
+    c.materials += [m for m in new.materials if m.material_id not in known]
+    edges = {r.roof_id: r.open_to for r in new.roofs}
+    for r in c.roofs:
+        r.open_to = edges.get(r.roof_id, r.open_to)
+    before, after = ({_place(k): k for k in x.components} for x in (was, new))
+    c.components = [k for k in c.components if _place(k) in after or _place(k) not in before]
+    used = {k.component_id for k in c.components}
+    for place, k in after.items():
+        if place not in before:
+            k.component_id = k.component_id if k.component_id not in used else f"{k.component_id}-R"
+            c.components.append(k)
+    about = ("A-TOWER", "A-PORCH", "A-OUTSIDE")
+    c.assumptions = [a for a in c.assumptions if not a.assumption_id.startswith(about)]
+    c.assumptions += [a for a in new.assumptions if a.assumption_id.startswith(about)]
+    return c
+
+
+def _remove_elements(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
+    if change.element_group == "PORCH" and change.component_type is None:
+        raise CannotApply("The portico roof rests on columns that the drawing shows, so it cannot be left out.")
+    chosen = select.elements(change, c)
+    if not chosen:
+        raise CannotApply(f"There is no {GROUP_NAMES[change.element_group]} in this design to remove.")
+    if change.element_group == "STAIR_TOWER" and change.component_type is None:
+        return _tower(uabm, c, False)
+    c.elements = [e for e in c.elements if e not in chosen]
+    return _forget(c)
+
+
+def _forget(c: ExteriorConcept) -> ExteriorConcept:
+    """An assumption about parts that are gone has nothing left to say."""
+    needed = {e.assumption_id for e in c.elements}
+    c.assumptions = [
+        a for a in c.assumptions
+        if not a.assumption_id.startswith(("A-TOWER", "A-PORCH", "A-SETTING")) or a.assumption_id in needed
+    ]  # fmt: skip
+    return c
+
+
+def _add_elements(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
+    if change.element_group is None:
+        raise CannotApply("Say what to add: the stair tower or the surroundings.")
+    there = select.elements(change, c)
+    if there and change.element_group != "SETTING":
+        raise CannotApply(f"This design already has a {GROUP_NAMES[change.element_group]}.")
+    if change.element_group == "PORCH":
+        raise CannotApply("A portico needs columns drawn in front of the house, a flat roof and a modern style.")
+    if change.element_group == "STAIR_TOWER":
+        return _tower(uabm, c, True)
+    fresh = design(uabm, c.building_version, c.concept_id, c.style, DesignPreferences(roof_type=c.roofs[0].roof_type))
+    have = {e.element_id for e in c.elements}
+    some = any(e.group == "SETTING" for e in c.elements)
+    wanted = select.elements(change if some else change.model_copy(update={"component_type": None}), fresh)
+    added = [e for e in wanted if e.element_id not in have]
+    if not added:
+        raise CannotApply("The surroundings already show that.")
+    c.elements += added
+    known = {m.material_id for m in c.materials}
+    c.materials += [m for m in fresh.materials if m.material_id not in known and m.material_id in {e.material_id for e in added}]
+    if not any(a.assumption_id == "A-SETTING" for a in c.assumptions):
+        c.assumptions += [a for a in fresh.assumptions if a.assumption_id == "A-SETTING"]
+    return c
+
+
 def _remove(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
+    if change.element_group:
+        return _remove_elements(uabm, c, change)
+    loose = select.elements(change, c)
+    c.elements = [e for e in c.elements if e not in loose]
     gone = {k.component_id for k in select.components(change, uabm, c)}
-    if not gone:
+    if not (gone or loose):
         raise CannotApply("Nothing in this design matches that description.")
+    _forget(c)
     hosts = {k.host_opening_id for k in c.components if k.component_id in gone}
     c.components = [k for k in c.components if k.component_id not in gone]
     left = {k.host_opening_id for k in c.components if k.component_type is ComponentType.BALCONY}
@@ -199,7 +317,7 @@ def _projection(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> Exter
 def _style(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> ExteriorConcept:
     if change.style is None:
         raise CannotApply("Say which style to use.")
-    return design(uabm, c.building_version, c.concept_id, change.style, DesignPreferences())
+    return design(uabm, c.building_version, c.concept_id, change.style, DesignPreferences(**_kept(c)))
 
 
 def _restate(c: ExteriorConcept, key: str, statement: str, elements: list[str], critical: bool = False) -> None:
@@ -213,6 +331,7 @@ _STEPS = {
     "SET_PARAPET_HEIGHT": _parapet,
     "SET_ROOF_TYPE": _roof_type,
     "REMOVE_COMPONENTS": _remove,
+    "ADD_ELEMENTS": _add_elements,
     "ADD_SUNSHADES": _add_shades,
     "SET_PROJECTION": _projection,
     "SET_STYLE": _style,

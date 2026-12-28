@@ -38,6 +38,8 @@ Code: `ai_engine/agents/exterior_design/`
 | `facade_treatments` | list[FacadeTreatment] | no |  |
 | `floor_finishes` | dict[str, str] | no | floor_id -> material of slab edges and columns |
 | `components` | list[FacadeComponent] | no |  |
+| `column_finishes` | dict[str, str] | no | column_id -> material, where a column differs from its floor |
+| `elements` | list[ProposedElement] | no | Stair tower, portico and setting |
 | `roofs` | list[RoofSpec] | no |  |
 | `slab_thickness` | float or none | no |  |
 | `plinth_height` | float or none | no |  |

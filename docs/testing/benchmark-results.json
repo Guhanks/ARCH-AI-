@@ -1,7 +1,7 @@
 {
-  "made": "2026-12-28 08:30 UTC",
+  "made": "2026-12-28 11:46 UTC",
   "python": "3.12.10",
-  "seconds": 15.6,
+  "seconds": 36.7,
   "benchmark_plans": 15,
   "metrics": {
     "wall_precision": {
@@ -97,7 +97,7 @@
       "value": 100.0,
       "unit": "%",
       "target": 100.0,
-      "samples": 2408,
+      "samples": 3428,
       "met": true
     },
     "export_success": {
@@ -113,10 +113,39 @@
       "value": 100.0,
       "unit": "%",
       "target": 100.0,
-      "samples": 384,
+      "samples": 548,
       "met": true
     }
   },
   "misses": [],
-  "real_drawings": []
+  "real_drawings": [
+    {
+      "file": "gf-plan-rev4.pdf",
+      "checked_by_hand": true,
+      "floors": [
+        {
+          "index": 0,
+          "footprint_area": 65.65,
+          "walls": 20,
+          "doors": 6,
+          "windows": 5,
+          "ventilators": 2,
+          "rooms": [
+            "KID'S BED",
+            "LIVING / KITCHEN / DINING",
+            "MASTER BED",
+            "POOJA",
+            "TOILET",
+            "TOILET"
+          ]
+        }
+      ],
+      "problems": [],
+      "scale": 0.02237127432946442,
+      "questions": [
+        "Some lines were recognised by their shape, whatever their layer: 124 dimension lines, 87 dashed lines, 31 stair lines, 123 column lines, 21 door lines, 26 window lines.",
+        "The scale comes from one source only (dimension labels). Please confirm it."
+      ]
+    }
+  ]
 }

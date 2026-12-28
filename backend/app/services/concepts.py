@@ -47,6 +47,11 @@ def store(
         for k in concept.components
     )  # fmt: skip
     db.add_all(
+        FacadeComponentRow(concept_id=row.id, object_id=e.element_id, component_type=e.component_type,
+                           source_id=next(iter(e.source_ids), e.group), geometry_spec=e.model_dump(mode="json"))
+        for e in concept.elements
+    )  # fmt: skip
+    db.add_all(
         Material(concept_id=row.id, object_id=m.material_id, name=m.name, properties=m.model_dump(mode="json"))
         for m in concept.materials
     )

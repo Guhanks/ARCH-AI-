@@ -30,9 +30,11 @@ def check(data: bytes, probe: GlbProbe, manifest: ModelManifest) -> list[Finding
         if abs(a.volume - b.volume) > 1e-3 + 1e-3 * a.volume:
             out.append(_bad("COMPONENT_CHANGED", f"{cid} has a different volume in the file.", a.volume,
                             round(b.volume, 6), [cid]))  # fmt: skip
+    street = {i for i, c in listed.items() if c.floor_id is None}  # stands around the building, on no floor of it
+    building = [c for c in probe.components if c.component_id not in street]
     for axis in range(3):
-        lo = min(c.bounds_min[axis] for c in probe.components)
-        hi = max(c.bounds_max[axis] for c in probe.components)
+        lo = min((c.bounds_min[axis] for c in building), default=0.0)
+        hi = max((c.bounds_max[axis] for c in building), default=0.0)
         if abs(lo - manifest.bounds_min[axis]) > SIZE_TOLERANCE or abs(hi - manifest.bounds_max[axis]) > SIZE_TOLERANCE:
             out.append(_bad("SIZE_CHANGED", "The overall size differs from the build record."))
             break

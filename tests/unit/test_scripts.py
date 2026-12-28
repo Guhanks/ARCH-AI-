@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import zipfile
@@ -12,6 +13,8 @@ import pytest
 from ai_engine.llm.providers import ProviderError
 from geometry_engine.kernel import build_model
 from geometry_engine.sketchup import writer
+from rendering_engine.presets import LIGHTING
+from scripts import fetch_assets
 from scripts.check_gemini import check
 from scripts.run_sketchup_export import EXTENSION, convert, pack_extension
 from tests.helpers import approved_concept, building
@@ -82,3 +85,31 @@ def test_extension_package_and_the_names_it_shares_with_the_writer(tmp_path):
     keys = re.search(r"KEYS = %w\[(.*?)\]", ruby).group(1).split()
     source = Path(writer.__file__).read_text("utf-8")
     assert keys and all(f'"{k}":' in source for k in keys)
+
+
+# -- skies and plants ------------------------------------------------------------------
+def test_library_lists_every_plant_the_renderer_uses():
+    files = json.loads(fetch_assets.LOCK.read_text("utf-8"))
+    used = set(re.findall(r'"(\w+_\d\d|\w+_tree)"', Path("rendering_engine/blender/plants.py").read_text("utf-8")))
+    assert used and used == set(fetch_assets.PLANTS)
+    assert {f"plants/{n}/{n}.blend" for n in used} <= files.keys()
+    assert {f"skies/{x.sky}.hdr" for x in LIGHTING.values() if x.sky} == {k for k in files if k.startswith("skies/")}
+    assert all(f["url"].startswith("https://dl.polyhaven.org/") and len(f["sha256"]) == 64 for f in files.values())
+
+
+def test_library_accepts_only_the_chosen_files(tmp_path, monkeypatch, capsys):
+    good, sent = b"sky", {"https://x/a": b"sky", "https://x/b": b"something else"}
+    sha = hashlib.sha256(good).hexdigest()
+    lock = tmp_path / "lock.json"
+    want = {"a.hdr": "https://x/a", "b.hdr": "https://x/b", "../c.hdr": "https://x/a"}
+    lock.write_text(json.dumps({k: {"url": u, "sha256": sha, "size": 3} for k, u in want.items()}))
+    asked: list[str] = []
+    monkeypatch.setattr(fetch_assets, "LOCK", lock)
+    monkeypatch.setattr(fetch_assets, "_read", lambda url: asked.append(url) or sent[url])
+    assert fetch_assets.fetch(tmp_path / "library") == 2
+    said = capsys.readouterr().out
+    assert "b.hdr: not the file that was chosen" in said and "outside the folder" in said
+    assert (tmp_path / "library/a.hdr").read_bytes() == good and not (tmp_path / "library/b.hdr").exists()
+    asked.clear()
+    fetch_assets.fetch(tmp_path / "library")
+    assert asked == ["https://x/b"]  # what is there and right is not fetched again

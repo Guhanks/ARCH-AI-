@@ -61,11 +61,20 @@ test("an office sheet whose layer names mislead", async ({ page }) => {
     await accept.first().click();
     await expect(accept).toHaveCount(left - 1);
   }
-  await approveBuilding(page);
+  await open(page, "Orientation");
+  await expect(page.getByText(/^The plan shows free-standing columns, the entrance door and an outside stair there\.$/)).toBeVisible();
+  await page.getByRole("button", { name: "Yes, this is the front" }).click();
+  await expect(page.getByText(/looks like the front$/)).toBeHidden();
+  await approveBuilding(page, false);
   await page.getByRole("button", { name: "Generate designs" }).first().click();
   await page.getByRole("button", { name: /^Generate \d designs?$/ }).click();
-  await expect(page.getByText(/free-standing columns/).first()).toBeVisible();
-  await expect(page.getByText(/outside the house\. The model shows the house only/).first()).toBeVisible();
+  // A flat roof gets a tower around the drawn stair. A pitched one leaves the stair out, and says so.
+  await page.getByRole("button", { name: /Contemporary concept/ }).click();
+  await expect(page.getByText(/^The plan shows 2 free-standing columns/)).toBeVisible();
+  await expect(page.getByText(/^The plan shows a stair and 2 walls in front of the house.*with 18 risers up to the roof/)).toBeVisible();
+  await expect(page.getByText(/^The garden, boundary wall, gate, paving and road are not on the plan/)).toBeVisible();
+  await page.getByRole("button", { name: /Tropical concept/ }).click();
+  await expect(page.getByText(/outside the house\. The model leaves them out\.$/)).toBeVisible();
 });
 
 test("a viewer can look but not work", async ({ page, browser }) => {

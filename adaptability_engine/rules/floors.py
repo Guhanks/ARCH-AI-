@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from adaptability_engine.context import Context
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, insufficient, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
@@ -33,6 +34,7 @@ def check_concept(ctx: Context) -> CheckResult:
     if ctx.concept.slab_thickness is None or abs(ctx.concept.slab_thickness - slab) > ctx.tol.level:
         out.append(fail("SLAB_CHANGED", "The slab thickness differs from the confirmed value.", [], slab,
                         ctx.concept.slab_thickness, ctx.tol.level))  # fmt: skip
+    out += elements.within_reason(ctx)
     return result("LEVELS", out, max(1, len(floors)))
 
 

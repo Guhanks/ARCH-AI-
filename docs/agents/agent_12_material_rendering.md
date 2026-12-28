@@ -29,9 +29,10 @@ Code: `ai_engine/agents/material_rendering/`
 | `glb_key` | str | yes |  |
 | `glb_sha256` | str | yes |  |
 | `materials` | list[MaterialSpec] | yes |  |
-| `views` | list[Literal['front', 'rear', 'left', 'right', 'perspective_front', 'perspective_rear', 'aerial']] | yes |  |
+| `views` | list[Literal['street', 'front', 'rear', 'left', 'right', 'perspective_front', 'perspective_rear', 'aerial']] | yes |  |
 | `quality` | RenderQuality | yes |  |
 | `lighting` | str | yes |  |
+| `surroundings` | bool | no |  |
 | `front_direction` | float or none | no |  |
 | `north_angle` | float or none | no |  |
 | `latitude` | float or none | no |  |

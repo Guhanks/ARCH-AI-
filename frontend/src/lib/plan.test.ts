@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Facade, Uabm, Wall } from "../api/types";
+import type { Exterior, Facade, Uabm, Wall } from "../api/types";
 import { elevation, viewAngle } from "./elevation";
 import { arcPoints, corners, facadeMiddle, fromSheet, nearestOnWall, toSheet } from "./plan";
 
@@ -46,6 +46,28 @@ function house(): Uabm {
 }
 
 describe("elevation sketch", () => {
+  it("draws the tower in front of the house and leaves the gate out", () => {
+    const outline = (x0: number, y0: number, x1: number, y1: number) => ({ exterior: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], holes: [] });
+    const element = (id: string, type: string, group: string, plan: number[], z: number[]) => ({
+      element_id: id, component_type: type, group, material_id: "M", cuts: [], blocks: [{ outline: outline(plan[0], plan[1], plan[2], plan[3]), z_bottom: z[0], z_top: z[1], points: [] }],
+    });
+    const design = {
+      materials: [{ material_id: "M", base_color: "#123456" }], massing: [], plinth_height: 0.45, facade_treatments: [], opening_mappings: [], components: [], roofs: [],
+      elements: [
+        element("PANE", "GLAZING", "STAIR_TOWER", [1, -2, 2, -1.9], [1, 3]), element("TOWER", "STAIR_WALL", "STAIR_TOWER", [0, -2, 3, -1.8], [0, 6]),
+        element("GATE", "GATE", "SETTING", [0, -6, 3, -5.9], [0, 1.5]),
+      ],
+    } as unknown as Exterior;
+    const front = elevation(house(), "FRONT", design);
+    const at = (id: string) => front.findIndex((s) => s.id === id);
+    expect(at("GATE")).toBe(-1);
+    expect(at("S")).toBeLessThan(at("TOWER"));
+    expect(at("TOWER")).toBeLessThan(at("PANE"));
+    expect(front[at("TOWER")].points.map((p) => p[1])).toContain(6);
+    expect(elevation(house(), "RIGHT", design).some((s) => s.id === "PANE")).toBe(false); // seen from its edge
+    const rear = elevation(house(), "REAR", design);
+    expect(rear.findIndex((s) => s.id === "TOWER")).toBeLessThan(rear.findIndex((s) => s.id === "N")); // hidden by the house
+  });
   it("turns with the front", () => {
     const u = house();
     expect(viewAngle(u, "FRONT")).toBe(270);

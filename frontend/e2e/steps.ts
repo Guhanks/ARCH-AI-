@@ -33,12 +33,14 @@ export async function readDrawing(page: Page, name: string) {
   await expect(page.getByText("What was recognised")).toBeVisible();
 }
 
-export async function approveBuilding(page: Page) {
+export async function approveBuilding(page: Page, frontIsSouth = true) {
   await open(page, "Orientation");
   await page.getByRole("button", { name: "Confirm north" }).click();
-  const front = page.getByLabel("Main facade");
-  const south = (await front.locator("option").allTextContents()).find((o) => o.endsWith("south"))!;
-  await front.selectOption({ label: south });
+  if (frontIsSouth) {
+    const front = page.getByLabel("Main facade");
+    const south = (await front.locator("option").allTextContents()).find((o) => o.endsWith("south"))!;
+    await front.selectOption({ label: south });
+  }
   await open(page, "Heights and site");
   await page.getByRole("button", { name: "Confirm these heights" }).click();
   await page.getByRole("button", { name: "Approve building" }).click();

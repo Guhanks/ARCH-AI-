@@ -57,6 +57,7 @@ function Turn({ b }: { b: BuildingDetail }) {
         <Panel title="Front" side={<Badge state={o.front_status} />}>
           {edit && <Select className="mb-3" label="Main facade" value={o.front_facade_id ?? ""} onChange={(e) => e.target.value && send.mutate({ front_facade_id: e.target.value })}
             options={[{ value: "", label: "Click it in the plan, or choose here" }, ...facades.map((f) => ({ value: f.facade_id, label: `${f.facade_id}, ${f.length.toFixed(1)} m${f.compass ? `, ${word(f.compass).toLowerCase()}` : ""}` }))]} />}
+          {b.front_hint && edit && <Note title={`${b.front_hint.facade_id} looks like the front`} className="mb-3"><p>{`The plan shows ${listed(b.front_hint.reasons)} there.`}</p><Button small tone="main" className="mt-2" busy={send.isPending} onClick={() => send.mutate({ front_facade_id: b.front_hint!.facade_id })}>Yes, this is the front</Button></Note>}
           {o.front_direction == null ? <p className="text-warn">Not set yet.</p> : (
             <Facts items={[...(edit ? [] : [["Main facade", o.front_facade_id ?? "–"] as [string, string]]), ["Faces", known ? word(u.facades.find((f) => f.facade_id === o.front_facade_id)?.compass) : `${Math.round(toSheet(o.front_direction))}° on the sheet`]]} />
           )}
@@ -72,6 +73,8 @@ function Turn({ b }: { b: BuildingDetail }) {
     </div>
   );
 }
+
+const listed = (x: string[]) => (x.length > 1 ? `${x.slice(0, -1).join(", ")} and ${x.at(-1)}` : x[0]);
 
 function FacadeLine({ f, front, main, onPick }: { f: Facade; front: boolean; main: boolean; onPick?: () => void }) {
   const px = usePx();

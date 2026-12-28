@@ -15,3 +15,4 @@ frontend/playwright-report/
 backups/
 tests/golden/real/*
 !tests/golden/real/README.md
+assets/library/

@@ -5,6 +5,7 @@ from __future__ import annotations
 from shapely.ops import unary_union
 
 from adaptability_engine.context import Context
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, note, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
@@ -50,6 +51,9 @@ def check_concept(ctx: Context) -> CheckResult:
         if k.projection > MAX_UNSUPPORTED and k.component_type is not C.STEPS:
             out.append(note("PROJECTION_NEEDS_REVIEW", f"{k.component_id} projects {k.projection:.2f} m. A structural "
                             "engineer must review it.", [k.component_id]))  # fmt: skip
+    for e in ctx.concept.elements:
+        seen[e.element_id] = seen.get(e.element_id, 0) + 1
+    out += elements.outside_the_house(ctx)
     for cid, n in seen.items():
         if n > 1:
             out.append(fail("DUPLICATE_ID", f"{cid} is used {n} times.", [cid]))
@@ -63,7 +67,7 @@ def check_concept(ctx: Context) -> CheckResult:
             if shared > SMALL:
                 out.append(fail("ELEMENTS_COLLIDE", f"{a.component_id} and {b.component_id} overlap.",
                                 [a.component_id, b.component_id], 0.0, round(shared, 4), SMALL))  # fmt: skip
-    return result("COLLISIONS", out, max(1, len(boxes)))
+    return result("COLLISIONS", out, max(1, len(boxes) + len(ctx.concept.elements)))
 
 
 def _on_columns(ctx: Context, facade, plan) -> bool:

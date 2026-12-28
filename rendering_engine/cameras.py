@@ -52,17 +52,29 @@ ELEVATIONS = {"front": 0.0, "rear": 180.0, "left": -90.0, "right": 90.0}
 
 
 #: Plan angle of the camera for every view, relative to the front direction.
-BEARINGS = {**ELEVATIONS, "perspective_front": -36.0, "perspective_rear": 144.0, "aerial": -38.0}
+BEARINGS = {**ELEVATIONS, "street": 0.0, "perspective_front": -36.0, "perspective_rear": 144.0, "aerial": -38.0}
 
 
-def camera(view: str, lo: Vec, hi: Vec, front: float, width: int, height: int) -> Camera:
+def bearing(view: str, lean: int = -1) -> float:
+    """``lean`` is the side the entrance is on: corner views look from there. -1 is left, 1 is right."""
+    return BEARINGS[view] if view in ELEVATIONS or lean < 0 else -BEARINGS[view]
+
+
+def frame_size(view: str, width: int, height: int) -> tuple[int, int]:
+    """The street view is 4:3 like a photograph, with about as many pixels as the others."""
+    return (width, width * 3 // 4) if view == "street" else (width, height)
+
+
+def camera(view: str, lo: Vec, hi: Vec, front: float, width: int, height: int, lean: int = -1) -> Camera:
     corners = [(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
     middle = tuple((a + b) / 2 for a, b in zip(lo, hi, strict=True))
     if view in ELEVATIONS:
         return _elevation(view, corners, middle, front + BEARINGS[view], width, height)
     if view == "aerial":
-        return _aerial(view, corners, middle, front + BEARINGS[view], width, height)
-    return _street(view, corners, middle, front + BEARINGS[view], width, height)
+        return _aerial(view, corners, middle, front + bearing(view, lean), width, height)
+    if view == "street":
+        return _from_the_road(corners, middle, front, width, height, lean)
+    return _street(view, corners, middle, front + bearing(view, lean), width, height)
 
 
 def _axes(angle: float, tilt: float = 0.0) -> tuple[Vec, Vec, Vec]:
@@ -117,6 +129,31 @@ def _street(view, corners, middle, angle, width, height) -> Camera:
     shift = (max(ys) + min(ys)) / 2 / (2 * tan_x)
     position = tuple(t - distance * a for t, a in zip(target, f, strict=True))
     return Camera(view, False, position, f, r, u, fov, 0.0, shift, width, height)
+
+
+def _from_the_road(corners, middle, angle, width, height, lean) -> Camera:
+    """Straight on at eye level, a little to the entrance side, with room for the road below the house."""
+    f, r, u = _axes(angle)
+    fov = 50.0
+    tan_x = math.tan(math.radians(fov) / 2)
+    wide, tall, sky = 0.78, 0.74, 0.07  # shares of the frame
+    across = [_dot([a - b for a, b in zip(c, middle, strict=True)], r) for c in corners]
+    step = 0.07 * (max(across) - min(across)) * lean
+    target = (middle[0] + r[0] * step, middle[1] + r[1] * step, EYE_HEIGHT)
+    rel = [[a - b for a, b in zip(c, target, strict=True)] for c in corners]
+    depth = [(_dot(d, r), d[2], _dot(d, f)) for d in rel]
+    nearest = -min(z for *_, z in depth)
+    distance = nearest + 6.0
+    while True:
+        xs = [x / (distance + z) / (2 * tan_x) for x, _, z in depth]
+        ys = [y / (distance + z) / (2 * tan_x) * width / height for _, y, z in depth]
+        # ``wide`` is for the whole house; the longer side may come up to a small margin.
+        if max(xs) - min(xs) <= wide and max(map(abs, xs)) <= 0.46 and max(ys) - min(ys) <= tall:
+            break
+        distance *= 1.02
+    shift = (max(ys) - (0.5 - sky)) * height / width
+    position = tuple(t - distance * a for t, a in zip(target, f, strict=True))
+    return Camera("street", False, position, f, r, u, fov, 0.0, shift, width, height)
 
 
 def _aerial(view, corners, middle, angle, width, height) -> Camera:

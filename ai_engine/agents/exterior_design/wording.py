@@ -20,6 +20,7 @@ PARTS = [
     (ComponentType.FIN, "vertical fins"), (ComponentType.SCREEN, "slatted screens"),
     (ComponentType.BALCONY, "balconies"),
 ]  # fmt: skip
+GROUPS = [("STAIR_TOWER", "a stair tower up to the roof"), ("PORCH", "a portico on the drawn columns")]
 ROOFS = {RoofType.FLAT: "flat", RoofType.GABLE: "gable", RoofType.HIP: "hipped"}
 CHOSEN = "in the chosen colour"
 
@@ -50,6 +51,8 @@ def intent(c: ExteriorConcept) -> str:
         said.append(_plain(accent) if "clad" in accent.name.lower() else f"{_plain(accent)} cladding")
     said += [text for kind, text in PARTS if kind in present]
     said += [r for r in [_roof(c)] if r]
+    groups = {e.group for e in c.elements}
+    said += [text for group, text in GROUPS if group in groups]
     if not said:
         return f"{MOOD[c.style]}."
     text = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"

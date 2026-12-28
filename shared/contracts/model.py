@@ -32,7 +32,7 @@ class ModelManifest(Contract):
     version: int = 1
     components: list[ComponentRecord]
     materials: list[MaterialSpec]
-    bounds_min: tuple[float, float, float]
+    bounds_min: tuple[float, float, float] = Field(description="Size of the building, without what stands around it")
     bounds_max: tuple[float, float, float]
     north_angle: float | None = None
     front_direction: float | None = None

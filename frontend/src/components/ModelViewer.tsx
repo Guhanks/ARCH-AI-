@@ -62,7 +62,14 @@ function Model({ scene, components, hidden, selected, onSelect, tints, colors, f
   const known = useMemo(() => new Set(components.map((c) => c.component_id)), [components]);
   const material = useMemo(() => new Map(components.map((c) => [c.component_id, c.material_id])), [components]);
   const originals = useRef(new Map<THREE.Mesh, THREE.MeshStandardMaterial>());
-  const box = useMemo(() => new THREE.Box3().setFromObject(scene), [scene]);
+  // The first view is about the house, not about the road in front of it.
+  const box = useMemo(() => {
+    const around = new Set(components.filter((c) => c.floor_id == null).map((c) => c.component_id));
+    const house = new THREE.Box3();
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => { if (o instanceof THREE.Mesh && !around.has(owner(o, known) ?? "")) house.expandByObject(o); });
+    return house.isEmpty() ? new THREE.Box3().setFromObject(scene) : house;
+  }, [scene, components, known]);
   const [center, reach] = useMemo(() => [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3()).length()], [box]);
 
   useEffect(() => {

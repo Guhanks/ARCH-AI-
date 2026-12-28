@@ -10,3 +10,4 @@ storage/data
 backups
 frontend/test-results
 frontend/playwright-report
+assets/library

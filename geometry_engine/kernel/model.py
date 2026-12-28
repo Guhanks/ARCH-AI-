@@ -45,7 +45,8 @@ class BuiltModel:
 class Assembly:
     """Collects parts in priority order and trims each new part against earlier ones."""
 
-    def __init__(self) -> None:
+    def __init__(self, materials: frozenset[str] = frozenset()) -> None:
+        self.materials = materials
         self.parts: list[Part] = []
         self._ids: set[str] = set()
         self.warnings: list[str] = []
@@ -103,11 +104,13 @@ def _box(solid: Manifold) -> tuple[np.ndarray, np.ndarray]:
 def finish(assembly: Assembly, *, model_id, uabm, concept) -> BuiltModel:
     records = []
     lows, highs = [], []
+    street = {e.element_id for e in concept.elements if e.group == "SETTING"}
     for part in assembly.parts:
         part.mesh = to_mesh(part.solid)
         lo, hi = part.mesh.bounds
-        lows.append(lo)
-        highs.append(hi)
+        if part.component_id not in street:  # the size of the house, not of what stands around it
+            lows.append(lo)
+            highs.append(hi)
         records.append(
             ComponentRecord(
                 component_id=part.component_id,

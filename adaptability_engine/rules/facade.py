@@ -5,6 +5,7 @@ from __future__ import annotations
 from shapely.geometry import LineString
 
 from adaptability_engine.context import Context
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, insufficient, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import FACADE_ADDITIONS, WallType
@@ -63,7 +64,8 @@ def check_concept(ctx: Context) -> CheckResult:
         if k.material_id not in materials:
             out.append(fail("MATERIAL_UNKNOWN", f"{k.component_id} uses a material that is not defined.",
                             [k.component_id]))  # fmt: skip
-    return result("FACADE_MAPPING", out, len(outer) + len(ctx.concept.components))
+    out += elements.mapping(ctx)
+    return result("FACADE_MAPPING", out, len(outer) + len(ctx.concept.components) + len(ctx.concept.elements))
 
 
 def check_model(ctx: Context) -> CheckResult:
@@ -90,7 +92,5 @@ def check_model(ctx: Context) -> CheckResult:
             distance = path.distance(section)
             if distance > k.offset + k.projection + 0.05:
                 out.append(fail("ELEMENT_DETACHED", f"{cid} stands {distance:.2f} m from its wall.", [cid]))
-    for cid in measured:
-        if cid not in planned:
-            out.append(fail("ELEMENT_UNPLANNED", f"{cid} is in the model but not in the approved design.", [cid]))
-    return result("FACADE_MAPPING", out, len(outer) + len(planned))
+    out += elements.built_as_planned(ctx)
+    return result("FACADE_MAPPING", out, len(outer) + len(planned) + len(ctx.concept.elements))

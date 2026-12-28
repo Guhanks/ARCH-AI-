@@ -103,5 +103,6 @@ This matters if you sell the software or let others use it over a network. It is
 | PyMuPDF | AGPL-3.0, or a paid licence from Artifex | Only in `drawing_engine/ingestion/pdf.py`, and in tests |
 | Blender (`bpy`) | GPL-3.0 | Only in the `worker-blender` image, reached through a queue and files |
 | IfcOpenShell | LGPL-3.0 | IFC export |
+| Textures, skies and plants from Poly Haven | CC0, no conditions | Models and renders, see [assets/README.md](assets/README.md) |
 
 With PyMuPDF's free licence, offering this app over a network obliges you to offer its source code to the users.

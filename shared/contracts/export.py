@@ -7,13 +7,14 @@ from typing import Any, Literal
 from pydantic import Field
 
 from shared.contracts.common import Contract
-from shared.contracts.concept import MaterialSpec, TextureKind
+from shared.contracts.concept import ElementGroup, MaterialSpec, TextureKind
 from shared.enums import ComponentType, DesignStyle, FacadeSide, RenderQuality, RoofType
 
 ViewName = Literal[
-    "front", "rear", "left", "right", "perspective_front", "perspective_rear", "aerial"
+    "street", "front", "rear", "left", "right", "perspective_front", "perspective_rear", "aerial"
 ]
 ALL_VIEWS: tuple[ViewName, ...] = (
+    "street",
     "front",
     "rear",
     "left",
@@ -24,11 +25,15 @@ ALL_VIEWS: tuple[ViewName, ...] = (
 )
 
 
+LightName = Literal["DAY", "OVERCAST", "GOLDEN_HOUR", "EVENING"]
+
+
 class RenderRequest(Contract):
     model_id: str
     views: list[ViewName] = Field(default_factory=lambda: list(ALL_VIEWS))
     quality: RenderQuality = RenderQuality.DRAFT
-    lighting: Literal["DAY", "OVERCAST", "GOLDEN_HOUR"] = "DAY"
+    lighting: LightName = "DAY"
+    surroundings: bool = Field(True, description="Plants and a photographed sky in the perspective views")
 
 
 class RenderTask(Contract):
@@ -42,6 +47,7 @@ class RenderTask(Contract):
     views: list[ViewName]
     quality: RenderQuality
     lighting: str
+    surroundings: bool = True
     front_direction: float | None = None
     north_angle: float | None = None
     latitude: float | None = None
@@ -86,6 +92,7 @@ RevisionOperation = Literal[
     "SET_PARAPET_HEIGHT",
     "SET_ROOF_TYPE",
     "REMOVE_COMPONENTS",
+    "ADD_ELEMENTS",
     "ADD_SUNSHADES",
     "SET_PROJECTION",
     "SET_STYLE",
@@ -101,6 +108,7 @@ class RevisionChange(Contract):
     compass: str | None = None
     floor_id: str | None = None
     component_type: ComponentType | None = None
+    element_group: ElementGroup | None = Field(None, description="The stair tower, the portico or the setting")
     component_ids: list[str] = Field(default_factory=list)
     material_id: str | None = None
     color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")

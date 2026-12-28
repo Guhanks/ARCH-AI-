@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from architecture_engine.orientation.front import likely_front
 from backend.app import schemas as S
 from backend.app.models import (
     BuildingVersion,
@@ -93,7 +94,10 @@ def building(b: BuildingVersion) -> S.BuildingOut:
 
 
 def building_detail(b: BuildingVersion) -> S.BuildingDetail:
-    return S.BuildingDetail.model_validate(_building(b))
+    out = _building(b)
+    if not out["uabm"].orientation.front_known:
+        out["front_hint"] = likely_front(out["uabm"])
+    return S.BuildingDetail.model_validate(out)
 
 
 def _concept(db: Session, c: DesignConcept) -> dict:

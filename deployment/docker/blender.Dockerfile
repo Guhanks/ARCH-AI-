@@ -11,6 +11,11 @@ WORKDIR /app
 COPY requirements/blender.txt requirements/blender.txt
 RUN --mount=type=cache,target=/root/.cache/uv uv pip install --system -r requirements/blender.txt
 RUN python -c "import bpy; print('bpy', bpy.app.version_string)"
+# Skies and plants for the perspective views (CC0, checked against the lock file). Outside /app, which development mounts over.
+ENV AIEA_ASSETS=/opt/aiea-assets
+COPY scripts/fetch_assets.py scripts/fetch_assets.py
+COPY assets/library.lock.json assets/library.lock.json
+RUN python scripts/fetch_assets.py
 RUN useradd --create-home --uid 1000 app
 COPY . .
 USER app

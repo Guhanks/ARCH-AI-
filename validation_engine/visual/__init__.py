@@ -47,9 +47,15 @@ def check(glb: bytes, views: list[dict], images: dict[str, bytes], masks: dict[s
 
 
 def _triangles(glb: bytes) -> np.ndarray:
+    """The building only. The garden and the road belong to no floor and may be cut by the frame."""
     scene = trimesh.load_scene(io.BytesIO(glb), file_type="glb", process=False)
-    mesh = scene.to_geometry()
-    p = np.asarray(mesh.triangles)
+    p = []
+    for node in scene.graph.nodes_geometry:
+        transform, name = scene.graph[node]
+        mesh = scene.geometry[name]
+        if (mesh.metadata or {}).get("floor_id") or not (mesh.metadata or {}).get("component_id"):
+            p.append(trimesh.transform_points(np.asarray(mesh.triangles).reshape(-1, 3), transform).reshape(-1, 3, 3))
+    p = np.concatenate(p)
     return np.stack([p[..., 0], -p[..., 2], p[..., 1]], axis=-1)
 
 

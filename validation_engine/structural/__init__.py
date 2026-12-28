@@ -39,6 +39,9 @@ def review(uabm: UABM, concept: ExteriorConcept) -> list[Finding]:
         if limit is not None and k.projection > limit:
             out.append(_flag("PROJECTION", f"{k.component_type.title()} {k.component_id} projects {k.projection:.2f} m.",
                              [k.component_id]))  # fmt: skip
+    for group, what in (("STAIR_TOWER", "The stair tower"), ("PORCH", "The portico roof")):
+        if parts := [e.element_id for e in concept.elements if e.group == group]:
+            out.append(_flag("PROPOSED_STRUCTURE", f"{what} is a proposal. The drawings show no structure for it.", parts[:1]))
     for r in concept.roofs:
         if r.parapet_height > TALL_PARAPET:
             out.append(_flag("TALL_PARAPET", f"The parapet on {r.roof_id} is {r.parapet_height:.2f} m high.", [r.roof_id]))

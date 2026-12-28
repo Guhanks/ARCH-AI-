@@ -1306,6 +1306,23 @@ export interface components {
             /** Element Ids */
             element_ids: string[];
         };
+        /**
+         * Block
+         * @description One solid in building coordinates: a flat shape with a height, or the hull of a few points.
+         */
+        Block: {
+            outline: components["schemas"]["Polygon2"] | null;
+            /** Z Bottom */
+            z_bottom: number | null;
+            /** Z Top */
+            z_top: number | null;
+            /** Points */
+            points: [
+                number,
+                number,
+                number
+            ][];
+        };
         /** Body_upload_api_v1_drawings_upload_post */
         Body_upload_api_v1_drawings_upload_post: {
             /** Project Id */
@@ -1347,6 +1364,8 @@ export interface components {
              */
             updated_at: string;
             uabm: components["schemas"]["UABM"];
+            /** @description Suggested while the front is not confirmed */
+            front_hint: components["schemas"]["FrontHint"] | null;
         };
         /** BuildingInfo */
         BuildingInfo: {
@@ -1518,7 +1537,7 @@ export interface components {
          * ComponentType
          * @enum {string}
          */
-        ComponentType: "WALL" | "SLAB" | "ROOF" | "COLUMN" | "PLINTH" | "WINDOW" | "DOOR" | "PARAPET" | "COPING" | "SUNSHADE" | "CLADDING" | "BAND" | "FIN" | "SCREEN" | "CANOPY" | "PORTAL" | "BALCONY" | "RAILING" | "STEPS";
+        ComponentType: "WALL" | "SLAB" | "ROOF" | "COLUMN" | "PLINTH" | "WINDOW" | "DOOR" | "PARAPET" | "COPING" | "SUNSHADE" | "CLADDING" | "BAND" | "FIN" | "SCREEN" | "CANOPY" | "PORTAL" | "BALCONY" | "RAILING" | "STEPS" | "STAIR_WALL" | "STAIR_ROOF" | "STAIR" | "GLAZING" | "PORCH_FLOOR" | "PORCH_ROOF" | "PIER" | "LIGHT" | "BOUNDARY_WALL" | "GATE" | "PAVING" | "LAWN" | "KERB" | "ROAD";
         /** ConceptDetail */
         ConceptDetail: {
             /** Id */
@@ -1668,6 +1687,18 @@ export interface components {
              * @default true
              */
             sunshades: boolean;
+            /**
+             * Stair Tower
+             * @description Enclose a stair drawn in front of the house, up to the roof
+             * @default true
+             */
+            stair_tower: boolean;
+            /**
+             * Setting
+             * @description Show a boundary wall, gate, paving and road around the house
+             * @default true
+             */
+            setting: boolean;
             /**
              * Notes
              * @default
@@ -1998,6 +2029,18 @@ export interface components {
             };
             /** Components */
             components: components["schemas"]["FacadeComponent"][];
+            /**
+             * Column Finishes
+             * @description column_id -> material, where a column differs from its floor
+             */
+            column_finishes: {
+                [key: string]: string;
+            };
+            /**
+             * Elements
+             * @description Stair tower, portico and setting
+             */
+            elements: components["schemas"]["ProposedElement"][];
             /** Roofs */
             roofs: components["schemas"]["RoofSpec"][];
             /** Slab Thickness */
@@ -2174,6 +2217,16 @@ export interface components {
              * @description Outer faces of external walls; holes are voids
              */
             footprint: components["schemas"]["Polygon2"][];
+        };
+        /**
+         * FrontHint
+         * @description The side that looks like the front. Only a suggestion: the user confirms it.
+         */
+        FrontHint: {
+            /** Facade Id */
+            facade_id: string;
+            /** Reasons */
+            reasons: string[];
         };
         /**
          * GateOutcome
@@ -2501,7 +2554,7 @@ export interface components {
              * @default NONE
              * @enum {string}
              */
-            texture: "NONE" | "PLASTER" | "BRICK" | "STONE" | "WOOD" | "CONCRETE" | "TILE" | "METAL";
+            texture: "NONE" | "PLASTER" | "BRICK" | "STONE" | "WOOD" | "CONCRETE" | "TILE" | "METAL" | "TRAVERTINE" | "SLATE" | "VENEER" | "PAVERS" | "ASPHALT" | "GRASS";
             /**
              * Roughness
              * @default 0.8
@@ -2517,6 +2570,12 @@ export interface components {
              * @default 0
              */
             transmission: number;
+            /**
+             * Emission
+             * @description Glow of a lamp; 0 for everything else
+             * @default 0
+             */
+            emission: number;
         };
         /** MemberIn */
         MemberIn: {
@@ -2587,7 +2646,10 @@ export interface components {
             components: components["schemas"]["ComponentRecord"][];
             /** Materials */
             materials: components["schemas"]["MaterialSpec"][];
-            /** Bounds Min */
+            /**
+             * Bounds Min
+             * @description Size of the building, without what stands around it
+             */
             bounds_min: [
                 number,
                 number,
@@ -2782,6 +2844,14 @@ export interface components {
              * @default standard
              */
             treatment: string;
+            /**
+             * Panes
+             * @description Columns and rows of glass; None leaves it to the builder
+             */
+            panes: [
+                number,
+                number
+            ] | null;
             /**
              * Exception Approved By
              * @description Set only when the user authorised changing this opening
@@ -3011,6 +3081,50 @@ export interface components {
          */
         ProjectRole: "OWNER" | "EDITOR" | "VIEWER";
         /**
+         * ProposedElement
+         * @description A part that stands in front of or beside the house instead of on one of its walls.
+         *
+         *     It always starts from something the plan shows, named in ``source_ids``, and always hangs on an
+         *     assumption the user has to approve. The house itself is never changed by one.
+         */
+        ProposedElement: {
+            /** Element Id */
+            element_id: string;
+            component_type: components["schemas"]["ComponentType"];
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "STAIR_TOWER" | "PORCH" | "SETTING";
+            /** Name */
+            name: string;
+            /** Blocks */
+            blocks: components["schemas"]["Block"][];
+            /**
+             * Cuts
+             * @description Taken out of the blocks
+             */
+            cuts: components["schemas"]["Block"][];
+            /** Material Id */
+            material_id: string;
+            /**
+             * Floor Id
+             * @description None for the setting, which is no part of the building
+             */
+            floor_id: string | null;
+            /** Source Ids */
+            source_ids: string[];
+            /** Assumption Id */
+            assumption_id: string;
+            /** @default PROPOSED */
+            origin_type: components["schemas"]["OriginType"];
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
+        };
+        /**
          * Provenance
          * @description Where an object came from. Required on every architectural object.
          */
@@ -3074,7 +3188,7 @@ export interface components {
         /** RenderIn */
         RenderIn: {
             /** Views */
-            views: ("front" | "rear" | "left" | "right" | "perspective_front" | "perspective_rear" | "aerial")[];
+            views: ("street" | "front" | "rear" | "left" | "right" | "perspective_front" | "perspective_rear" | "aerial")[];
             /** @default DRAFT */
             quality: components["schemas"]["RenderQuality"];
             /**
@@ -3082,7 +3196,13 @@ export interface components {
              * @default DAY
              * @enum {string}
              */
-            lighting: "DAY" | "OVERCAST" | "GOLDEN_HOUR";
+            lighting: "DAY" | "OVERCAST" | "GOLDEN_HOUR" | "EVENING";
+            /**
+             * Surroundings
+             * @description Plants and a photographed sky in the perspective views
+             * @default true
+             */
+            surroundings: boolean;
         };
         /** RenderOut */
         RenderOut: {
@@ -3133,7 +3253,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "SET_FACADE_MATERIAL" | "SET_MATERIAL_COLOR" | "SET_PARAPET_HEIGHT" | "SET_ROOF_TYPE" | "REMOVE_COMPONENTS" | "ADD_SUNSHADES" | "SET_PROJECTION" | "SET_STYLE";
+            operation: "SET_FACADE_MATERIAL" | "SET_MATERIAL_COLOR" | "SET_PARAPET_HEIGHT" | "SET_ROOF_TYPE" | "REMOVE_COMPONENTS" | "ADD_ELEMENTS" | "ADD_SUNSHADES" | "SET_PROJECTION" | "SET_STYLE";
             facade_side?: components["schemas"]["FacadeSide"] | null;
             /** Facade Id */
             facade_id?: string | null;
@@ -3142,6 +3262,11 @@ export interface components {
             /** Floor Id */
             floor_id?: string | null;
             component_type?: components["schemas"]["ComponentType"] | null;
+            /**
+             * Element Group
+             * @description The stair tower, the portico or the setting
+             */
+            element_group?: ("STAIR_TOWER" | "PORCH" | "SETTING") | null;
             /** Component Ids */
             component_ids?: string[];
             /** Material Id */
@@ -3149,7 +3274,7 @@ export interface components {
             /** Color */
             color?: string | null;
             /** Texture */
-            texture?: ("NONE" | "PLASTER" | "BRICK" | "STONE" | "WOOD" | "CONCRETE" | "TILE" | "METAL") | null;
+            texture?: ("NONE" | "PLASTER" | "BRICK" | "STONE" | "WOOD" | "CONCRETE" | "TILE" | "METAL" | "TRAVERTINE" | "SLATE" | "VENEER" | "PAVERS" | "ASPHALT" | "GRASS") | null;
             /** Value */
             value?: number | null;
             roof_type?: components["schemas"]["RoofType"] | null;
@@ -3281,6 +3406,11 @@ export interface components {
             material_id: string;
             /** Parapet Material Id */
             parapet_material_id: string | null;
+            /**
+             * Open To
+             * @description Areas beside this roof that people can walk onto, so no parapet stands between
+             */
+            open_to: components["schemas"]["Polygon2"][];
             /** @default PROPOSED */
             origin_type: components["schemas"]["OriginType"];
         };

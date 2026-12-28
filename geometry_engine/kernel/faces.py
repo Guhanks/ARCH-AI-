@@ -77,9 +77,15 @@ def _loops(v, f, members, n, size) -> list[Face]:
     areas = [_area(v[r], normal) for r in rings]
     total = sum(size[i] for i in members) / 2
     outer = [r for r, a in zip(rings, areas, strict=True) if a > 0]
-    if len(outer) != 1 or abs(sum(areas) - total) > 1e-6 + 1e-6 * total:
+    if len(outer) != 1 or abs(sum(areas) - total) > 1e-6 + 1e-6 * total or not _flat(v[[i for r in rings for i in r]], normal):
         return [Face(tuple(map(int, f[i]))) for i in members if size[i] > 1e-12]
     return [Face(tuple(outer[0]), tuple(tuple(r) for r, a in zip(rings, areas, strict=True) if a <= 0))]
+
+
+def _flat(points: np.ndarray, normal: np.ndarray) -> bool:
+    """Neighbours can each be almost level while the whole is bent. SketchUp faces must be truly flat."""
+    off = (points - points.mean(axis=0)) @ normal
+    return float(np.abs(off).max()) <= 2.5e-7 * max(0.0254, float(np.ptp(points, axis=0).max()))
 
 
 def _area(points: np.ndarray, normal: np.ndarray) -> float:

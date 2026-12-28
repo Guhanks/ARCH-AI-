@@ -40,6 +40,13 @@ class OrientationRecord(Contract):
         )
 
 
+class FrontHint(Contract):
+    """The side that looks like the front. Only a suggestion: the user confirms it."""
+
+    facade_id: str
+    reasons: list[str]
+
+
 class OrientationConfirmation(Contract):
     north_angle: float | None = Field(None, ge=0, lt=360)
     front_direction: float | None = Field(None, ge=0, lt=360)

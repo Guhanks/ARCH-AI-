@@ -74,14 +74,17 @@ def check_model(ctx: Context) -> CheckResult:
     # A mirrored or rotated export would put doors on the wrong side even if labels survive.
     walls_facing = 0
     openings = ctx.uabm.openings()
-    placed = {c.source_id: c for c in ctx.model.components if c.component_type in (C.DOOR, C.WINDOW)}
+    placed: dict[str, list] = {}
+    for c in ctx.model.components:
+        if c.component_type in (C.DOOR, C.WINDOW):
+            placed.setdefault(c.source_id, []).append(c)
     for f in ctx.uabm.facades:
         for oid in f.opening_ids:
-            c = placed.get(oid)
-            if c is None:
+            units = placed.get(oid)
+            if not units:
                 continue
             walls_facing += 1
-            middle = ((c.bounds_min[0] + c.bounds_max[0]) / 2, (c.bounds_min[1] + c.bounds_max[1]) / 2)
+            middle = tuple((min(c.bounds_min[i] for c in units) + max(c.bounds_max[i] for c in units)) / 2 for i in (0, 1))
             off = math.dist(middle, openings[oid].center)
             if off > 0.35:
                 out.append(fail("OPENING_ON_WRONG_SIDE", f"{openings[oid].tag or oid} is {off:.2f} m from its place.",

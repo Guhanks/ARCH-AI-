@@ -1,0 +1,192 @@
+{
+ "plants/anthurium_botany_01/anthurium_botany_01.blend": {
+  "sha256": "2e70126162e542f600a183c2941acb551460c3d4bde5152da7d244507997269b",
+  "size": 200837,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/anthurium_botany_01/anthurium_botany_01_1k.blend"
+ },
+ "plants/anthurium_botany_01/textures/anthurium_botany_01_alpha_1k.png": {
+  "sha256": "74a7f17e6d9da6174a5bb0b28bc5effa1fdc07e7755ba39d8c62f79a2dfe0887",
+  "size": 45560,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/anthurium_botany_01/anthurium_botany_01_alpha_1k.png"
+ },
+ "plants/anthurium_botany_01/textures/anthurium_botany_01_diff_1k.jpg": {
+  "sha256": "f759421f00e848d7d2915b409d98c6311cc601e4be17d4155e0852429fa4993e",
+  "size": 448508,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/anthurium_botany_01/anthurium_botany_01_diff_1k.jpg"
+ },
+ "plants/anthurium_botany_01/textures/anthurium_botany_01_disp_1k.png": {
+  "sha256": "a5cc3a83be59b8e00e0a3ff45b7a2362e599f412ffe034cc67736756aef10b76",
+  "size": 866373,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/anthurium_botany_01/anthurium_botany_01_disp_1k.png"
+ },
+ "plants/anthurium_botany_01/textures/anthurium_botany_01_nor_gl_1k.exr": {
+  "sha256": "da12dfddab1db1bd4afc2abea191ab13f2ee38091dfdadc8dca2f5e0fc88d81f",
+  "size": 1115422,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/anthurium_botany_01/anthurium_botany_01_nor_gl_1k.exr"
+ },
+ "plants/anthurium_botany_01/textures/anthurium_botany_01_rough_1k.exr": {
+  "sha256": "03983e43b8d48dd0847b0bc8531b7168bc1153183755c060e774e6da3cd18a04",
+  "size": 937743,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/anthurium_botany_01/anthurium_botany_01_rough_1k.exr"
+ },
+ "plants/calathea_orbifolia_01/calathea_orbifolia_01.blend": {
+  "sha256": "29615cb248da741e2511ce50264d3e800a1a05ee45450914844f12c456d5d6d4",
+  "size": 478071,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/calathea_orbifolia_01/calathea_orbifolia_01_1k.blend"
+ },
+ "plants/calathea_orbifolia_01/textures/calathea_orbifolia_01_alpha_1k.png": {
+  "sha256": "24336cb9a92fb48e9521d8674c50f96e1b32a664265c8c0e9eda8429767d4cdf",
+  "size": 57282,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/calathea_orbifolia_01/calathea_orbifolia_01_alpha_1k.png"
+ },
+ "plants/calathea_orbifolia_01/textures/calathea_orbifolia_01_diff_1k.jpg": {
+  "sha256": "a105a093d74317a3853319a06fdc78cad2a13e353962298d2094195720b9b4a0",
+  "size": 455819,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/calathea_orbifolia_01/calathea_orbifolia_01_diff_1k.jpg"
+ },
+ "plants/calathea_orbifolia_01/textures/calathea_orbifolia_01_disp_1k.png": {
+  "sha256": "dbf25a56b6ff34df1c46e79e63a876827c44b442b44fd7053c8875ded5aba4d0",
+  "size": 1284452,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/calathea_orbifolia_01/calathea_orbifolia_01_disp_1k.png"
+ },
+ "plants/calathea_orbifolia_01/textures/calathea_orbifolia_01_nor_gl_1k.exr": {
+  "sha256": "baafd82330e35fb763f0233a57201c46b41a1044929fc54a90b11b0d8577617c",
+  "size": 1321076,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/calathea_orbifolia_01/calathea_orbifolia_01_nor_gl_1k.exr"
+ },
+ "plants/calathea_orbifolia_01/textures/calathea_orbifolia_01_rough_1k.exr": {
+  "sha256": "063977c73c6baaffda50705b1ec555f302c272e6fc9fa88a2464728d07ac0a96",
+  "size": 805891,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/calathea_orbifolia_01/calathea_orbifolia_01_rough_1k.exr"
+ },
+ "plants/fern_02/fern_02.blend": {
+  "sha256": "1bfb6e12d805cc97035c8cbd051187ca6db650e3157fd8884afcf66a6c4e78eb",
+  "size": 261459,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/fern_02/fern_02_1k.blend"
+ },
+ "plants/fern_02/textures/fern_02_alpha_1k.png": {
+  "sha256": "ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9",
+  "size": 114589,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png"
+ },
+ "plants/fern_02/textures/fern_02_diff_1k.jpg": {
+  "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029",
+  "size": 315705,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg"
+ },
+ "plants/fern_02/textures/fern_02_nor_gl_1k.exr": {
+  "sha256": "318209d70836a9b078c395a2df26bcc732dae3df248ecd5d827005da7c8ff174",
+  "size": 801563,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/fern_02/fern_02_nor_gl_1k.exr"
+ },
+ "plants/fern_02/textures/fern_02_rough_1k.exr": {
+  "sha256": "6bde0113a818f78ebcce524fe417b9617a8aadf2873a1948fdbb200cc27eaf3c",
+  "size": 267009,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/exr/1k/fern_02/fern_02_rough_1k.exr"
+ },
+ "plants/jacaranda_tree/jacaranda_tree.blend": {
+  "sha256": "e28e9ea0deb782a830420126b3c5536bde44d1b532cbfb4dccbcc0e46119a0ce",
+  "size": 180228496,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/jacaranda_tree/jacaranda_tree_1k.blend"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_branches_diff_1k.png": {
+  "sha256": "fe671f7fae88e269e4a517b6ff7be74ae3c2d1fdedfea206ebfa9941af0d9e20",
+  "size": 5223386,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_branches_diff_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_branches_nor_gl_1k.png": {
+  "sha256": "e72c3bf652d998d75ef98fc51fb7a10de3b7efd072c191a8eb9c92b6f93340f0",
+  "size": 5400459,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_branches_nor_gl_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_branches_rough_1k.png": {
+  "sha256": "c6db3c33f23654a8d31dcf5609d19d97ab1036b36b3d9a6bcd50ecc975f8fb3c",
+  "size": 1625206,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_branches_rough_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_leaves_alpha_1k.png": {
+  "sha256": "c708a7e928a2e4d26981b021a22deeefc0ebb0e467f60b53cfa636a7e24d68f7",
+  "size": 506043,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_leaves_alpha_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_leaves_diff_1k.png": {
+  "sha256": "5729978e92649ee6cc70bdc457aac1b28b16a10bde0a55004b659a1923c8861b",
+  "size": 2364526,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_leaves_diff_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_leaves_nor_gl_1k.png": {
+  "sha256": "4dc58cca117cb193629bf6a2b909bd281451c60a5d85f1b1d438d296b90a1091",
+  "size": 4154090,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_leaves_nor_gl_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_leaves_rough_1k.png": {
+  "sha256": "2f6b89e7a1983cfa6fc2050f993c2c91c9afc86ce285607fa5a5f8f6b1b4c879",
+  "size": 992522,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_leaves_rough_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_trunk_diff_1k.png": {
+  "sha256": "9ba4a3af9d38d54638df35a2bae4f30455f5fb25c080825f6e22af4e5d65c7f2",
+  "size": 5450061,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_trunk_diff_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_trunk_nor_gl_1k.png": {
+  "sha256": "d2c1dd8a274983731e2418b4eb6b49bddcf375d170c70010b799d7417eafbfac",
+  "size": 5486270,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_trunk_nor_gl_1k.png"
+ },
+ "plants/jacaranda_tree/textures/jacaranda_tree_trunk_rough_1k.png": {
+  "sha256": "9262a1d4e8cc848a29bfc93333e8ad844c7e470e592787604b7e090e0ed149f2",
+  "size": 1747236,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_trunk_rough_1k.png"
+ },
+ "plants/pachira_aquatica_01/pachira_aquatica_01.blend": {
+  "sha256": "1b837fe024b5891d77d38425f715e7d7cb1126cf6cb5a08f17944128f2e24172",
+  "size": 2127709,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/blend/1k/pachira_aquatica_01/pachira_aquatica_01_1k.blend"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_bark_diff_1k.png": {
+  "sha256": "8e1ac0c6016719b00f77ff15b3db405c39f3c45f16f1b9333703c375785551ad",
+  "size": 3685483,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_bark_diff_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_bark_nor_gl_1k.png": {
+  "sha256": "dc38bf0955259d12bdd5a7d063bea9e8c28c9a3f8d3abd9a2d4ba4b29e3c1f21",
+  "size": 3764086,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_bark_nor_gl_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_bark_rough_1k.png": {
+  "sha256": "980a822f63eaca375fa2dd57ac0c650c1351d19e31f01ba9f52edba273e3296c",
+  "size": 1198995,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_bark_rough_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_leaves_alpha_1k.png": {
+  "sha256": "2021600eca558c0b38d342168f0086550143fc7f676113b3dc5b47f56f4e3a82",
+  "size": 68381,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_leaves_alpha_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_leaves_diff_1k.png": {
+  "sha256": "2779f7c46abcc97649d290d61bde45ff8b9082b2ff09ba38e86df6bb1a9e4d17",
+  "size": 2501917,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_leaves_diff_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_leaves_nor_gl_1k.png": {
+  "sha256": "89e9b5258250b86d45ffc6326a2a06a5ff0022336118f45a5e9b3558955547bf",
+  "size": 3250605,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_leaves_nor_gl_1k.png"
+ },
+ "plants/pachira_aquatica_01/textures/pachira_aquatica_01_leaves_rough_1k.png": {
+  "sha256": "2b56562d5fa240ac595017563ec79177f87205545971af5988f11a46f6bd48c5",
+  "size": 635400,
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pachira_aquatica_01/pachira_aquatica_01_leaves_rough_1k.png"
+ },
+ "skies/kloofendal_48d_partly_cloudy_puresky.hdr": {
+  "sha256": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88",
+  "size": 20674857,
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr"
+ },
+ "skies/kloppenheim_06_puresky.hdr": {
+  "sha256": "1bebd7cbbfb5c48a642f03d93bffbabb2c42d0b109061f37a72259d1cbdb3053",
+  "size": 17385661,
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloppenheim_06_puresky_4k.hdr"
+ }
+}

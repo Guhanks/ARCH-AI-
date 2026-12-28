@@ -12,9 +12,9 @@ from shared.contracts.common import Issue
 from shared.contracts.concept import DesignPreferences, ExteriorConcept
 from shared.contracts.drawing import DrawingAnalysis, DrawingConfirmation
 from shared.contracts.edits import GeometryEdit
-from shared.contracts.export import ExportFormat, ExportManifest, RevisionChange, RevisionImpact, ViewName
+from shared.contracts.export import ExportFormat, ExportManifest, LightName, RevisionChange, RevisionImpact, ViewName
 from shared.contracts.model import ModelManifest
-from shared.contracts.orientation import OrientationRecord
+from shared.contracts.orientation import FrontHint, OrientationRecord
 from shared.contracts.validation import GateReport, ModelValidationReport, VisualReport
 from shared.enums import JobStatus, ProjectRole, RenderQuality
 
@@ -197,6 +197,7 @@ class BuildingOut(Out):
 
 class BuildingDetail(BuildingOut):
     uabm: UABM
+    front_hint: FrontHint | None = Field(None, description="Suggested while the front is not confirmed")
 
 
 class EditsIn(In):
@@ -276,7 +277,8 @@ class ModelDetail(ModelOut):
 class RenderIn(In):
     views: list[ViewName] = Field(min_length=1)
     quality: RenderQuality = RenderQuality.DRAFT
-    lighting: Literal["DAY", "OVERCAST", "GOLDEN_HOUR"] = "DAY"
+    lighting: LightName = "DAY"
+    surroundings: bool = Field(True, description="Plants and a photographed sky in the perspective views")
 
 
 class RenderAssetOut(Out):

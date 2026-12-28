@@ -10,7 +10,7 @@ import { Button, cx, Loading, Note, Panel, Problem, Screen, Select } from "../co
 import { plural, word } from "../lib/words";
 
 type Texture = Material["texture"];
-const TEXTURES: Texture[] = ["NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL"];
+const TEXTURES: Texture[] = ["NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL", "TRAVERTINE", "SLATE", "VENEER", "PAVERS", "GRASS", "ASPHALT"];
 type Look = { color: string; texture: Texture };
 
 export function Materials() {

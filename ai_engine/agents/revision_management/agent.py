@@ -67,6 +67,7 @@ class RevisionManagementAgent(Agent[Input, Output]):
             "style": data.concept.style.value,
             "materials": [{"material_id": m.material_id, "name": m.name, "color": m.base_color} for m in data.concept.materials],
             "component_types": sorted({k.component_type.value for k in data.concept.components}),
+            "element_groups": sorted({e.group for e in data.concept.elements}),
             "floors": [f.floor_id for f in data.uabm.floors],
         }
         return ask(

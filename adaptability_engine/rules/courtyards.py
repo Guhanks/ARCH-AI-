@@ -5,6 +5,7 @@ from __future__ import annotations
 from shapely.ops import unary_union
 
 from adaptability_engine.context import Context
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, insufficient, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
@@ -38,6 +39,7 @@ def check_concept(ctx: Context) -> CheckResult:
                 if hit > max(0.05, ctx.tol.area_ratio * area.area * 4):
                     out.append(fail("VOID_COVERED", f"The design's {what} covers {hit:.1f} m² of an open space.",
                                     [void_id, floor.floor_id], 0.0, round(hit, 3), critical=True))  # fmt: skip
+    out += elements.voids_open(ctx)
     return result("VOIDS", out, max(total, 1), {"open_spaces": total})
 
 

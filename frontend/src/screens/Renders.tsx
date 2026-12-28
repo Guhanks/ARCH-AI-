@@ -9,9 +9,9 @@ import { Before, JobState } from "../components/Shell";
 import { Badge, Button, Dialog, Empty, Loading, Note, Panel, Problem, Screen, Select, Tick } from "../components/ui";
 import { when, word } from "../lib/words";
 
-const VIEWS = ["perspective_front", "front", "left", "right", "rear", "perspective_rear", "aerial"];
-const QUALITY = [["DRAFT", "Draft, seconds per view"], ["STANDARD", "Standard, about a minute or more per view"], ["HIGH", "High, several minutes per view"]];
-const LIGHT = [["DAY", "Clear day"], ["OVERCAST", "Overcast"], ["GOLDEN_HOUR", "Golden hour"]];
+const VIEWS = ["street", "perspective_front", "front", "left", "right", "rear", "perspective_rear", "aerial"];
+const QUALITY = [["DRAFT", "Draft, seconds a view"], ["STANDARD", "Standard, about a minute a view"], ["HIGH", "High, several minutes a view"]];
+const LIGHT = ["EVENING", "DAY", "GOLDEN_HOUR", "OVERCAST"];
 
 export function Renders() {
   const model = useCurrentModel();
@@ -19,7 +19,7 @@ export function Renders() {
   const renders = useRenders();
   const jobs = useJobs();
   const edit = useCanEdit();
-  const [views, setViews] = useState(["perspective_front", "front"]);
+  const [views, setViews] = useState(["street", "perspective_front"]);
   const [large, setLarge] = useState<{ id: string; name: string } | null>(null);
   const start = useSend((body: object) => api.post<Render>(`/models/${model.id}/render`, body));
   if (model.list.data?.length === 0) return <Screen title="Renders"><Before title="Build the 3D model first" to="model" action="Go to the 3D model">Only a model that passed validation can be rendered.</Before></Screen>;
@@ -30,10 +30,11 @@ export function Renders() {
     <Screen title="Renders" lead="Rendered from the exact model file that passed validation. Every image is checked against it afterwards." actions={<ModelPicker model={model} />}>
       <div className="grid items-start gap-4 xl:grid-cols-[320px_1fr]">
         {edit && <Panel title="New render">
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start.mutate({ views: VIEWS.filter((v) => views.includes(v)), quality: f.get("quality"), lighting: f.get("lighting") }); }}>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start.mutate({ views: VIEWS.filter((v) => views.includes(v)), quality: f.get("quality"), lighting: f.get("lighting"), surroundings: f.get("surroundings") === "on" }); }}>
             <fieldset><legend className="mb-1 text-sm font-medium">Views</legend>{VIEWS.map((v) => <Tick key={v} label={word(v)} checked={views.includes(v)} onChange={(e) => setViews(e.target.checked ? [...views, v] : views.filter((x) => x !== v))} />)}</fieldset>
-            <Select label="Quality" name="quality" options={QUALITY.map(([value, label]) => ({ value, label }))} />
-            <Select label="Light" name="lighting" options={LIGHT.map(([value, label]) => ({ value, label }))} />
+            <Select label="Quality" name="quality" defaultValue="STANDARD" options={QUALITY.map(([value, label]) => ({ value, label }))} />
+            <Select label="Light" name="lighting" options={LIGHT.map((value) => ({ value, label: word(value) }))} />
+            <Tick name="surroundings" defaultChecked label="Plants and a real sky" note="In the views from the street, in perspective and from above. Elevations show the building alone." />
             {!sunny && <p className="text-sm text-soft">North is not known, so the sun position is for looks only.</p>}
             <Problem error={start.error} />
             <Button type="submit" tone="main" className="w-full" disabled={!views.length || !released} busy={start.isPending}>Render</Button>
@@ -43,7 +44,7 @@ export function Renders() {
         <div className="space-y-4">
           <Problem error={renders.error} />
           {renders.isPending && <Loading />}
-          {renders.data && !list.length && <Empty title="No renders of this model yet">Start with a draft of the front perspective to check the light and the materials.</Empty>}
+          {renders.data && !list.length && <Empty title="No renders of this model yet">The view from the street in evening light is the one to show a client. Choose draft quality for a first look.</Empty>}
           {list.map((r) => {
             const job = jobs.data?.find((j) => j.job_id === r.job_id);
             return (

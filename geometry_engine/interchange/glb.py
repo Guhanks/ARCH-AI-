@@ -9,7 +9,7 @@ import numpy as np
 
 from geometry_engine.interchange.surface import corners
 from geometry_engine.kernel.model import BuiltModel
-from geometry_engine.textures import TILE_METRES, srgb_to_linear, textures
+from geometry_engine.textures import TILE_METRES, roughness_map, srgb_to_linear, textures
 
 FLOAT, ARRAY_BUFFER = 5126, 34962
 
@@ -123,7 +123,9 @@ def _material(doc, buf: _Buffer, m) -> dict:
     if images:
         scale = 1 / TILE_METRES[m.texture]
         refs = []
-        for raw, label in zip(images, ("color", "normal"), strict=True):
+        rough = roughness_map(m.texture)
+        layers = [("color", images[0]), ("normal", images[1])] + ([("roughness", rough)] if rough else [])
+        for label, raw in layers:
             doc["images"].append(
                 {"name": f"{m.material_id}_{label}", "mimeType": "image/jpeg", "bufferView": buf.add(raw)}
             )
@@ -134,9 +136,15 @@ def _material(doc, buf: _Buffer, m) -> dict:
                     "extensions": {"KHR_texture_transform": {"scale": [scale, scale]}},
                 }
             )
-        pbr["baseColorTexture"], out["normalTexture"] = refs
+        pbr["baseColorTexture"], out["normalTexture"] = refs[:2]
+        if rough:
+            pbr["metallicRoughnessTexture"] = refs[2]
+            pbr["roughnessFactor"], pbr["metallicFactor"] = min(1.0, m.roughness * 255 / 200), 0.0
     else:
         pbr["baseColorFactor"] = [*srgb_to_linear(m.base_color), 1.0]
+    if m.emission:
+        out["emissiveFactor"] = list(srgb_to_linear(m.base_color))
+        out["extras"]["emission"] = m.emission
     if m.transmission:
         # Plain alpha keeps glass readable in every viewer, including ones without extensions.
         pbr["baseColorFactor"] = [*srgb_to_linear(m.base_color), 0.45]

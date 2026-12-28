@@ -15,6 +15,7 @@ from pydantic import Field, model_validator
 from shared.contracts.common import Assumption, Contract, Issue
 from shared.enums import (
     FACADE_ADDITIONS,
+    FREE_STANDING,
     ComponentType,
     DesignStyle,
     GeneratorKind,
@@ -24,7 +25,10 @@ from shared.enums import (
 )
 from shared.geometry_types import Point2, Polygon2
 
-TextureKind = Literal["NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL"]
+TextureKind = Literal[
+    "NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL",
+    "TRAVERTINE", "SLATE", "VENEER", "PAVERS", "ASPHALT", "GRASS",
+]  # fmt: skip
 
 
 class GeneratorInfo(Contract):
@@ -41,6 +45,7 @@ class MaterialSpec(Contract):
     roughness: float = Field(0.8, ge=0, le=1)
     metallic: float = Field(0.0, ge=0, le=1)
     transmission: float = Field(0.0, ge=0, le=1)
+    emission: float = Field(0.0, ge=0, le=50, description="Glow of a lamp; 0 for everything else")
 
 
 class MassingElement(Contract):
@@ -64,6 +69,7 @@ class OpeningMapping(Contract):
     head_elevation: float
     frame_material_id: str
     treatment: str = "standard"
+    panes: tuple[int, int] | None = Field(None, description="Columns and rows of glass; None leaves it to the builder")
     exception_approved_by: str | None = Field(
         None, description="Set only when the user authorised changing this opening"
     )
@@ -94,6 +100,68 @@ class FacadeComponent(Contract):
         return self
 
 
+class Block(Contract):
+    """One solid in building coordinates: a flat shape with a height, or the hull of a few points."""
+
+    outline: Polygon2 | None = None
+    z_bottom: float | None = None
+    z_top: float | None = None
+    points: list[tuple[float, float, float]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check(self) -> Block:
+        if self.outline is None:
+            if len(self.points) < 4:
+                raise ValueError("a block needs an outline or at least four points")
+        elif self.z_bottom is None or self.z_top is None or self.z_top <= self.z_bottom:
+            raise ValueError("a block needs a height")
+        return self
+
+    @property
+    def span(self) -> tuple[float, float]:
+        if self.outline is not None:
+            return self.z_bottom, self.z_top
+        return min(p[2] for p in self.points), max(p[2] for p in self.points)
+
+
+ElementGroup = Literal["STAIR_TOWER", "PORCH", "SETTING"]
+
+
+class ProposedElement(Contract):
+    """A part that stands in front of or beside the house instead of on one of its walls.
+
+    It always starts from something the plan shows, named in ``source_ids``, and always hangs on an
+    assumption the user has to approve. The house itself is never changed by one.
+    """
+
+    element_id: str
+    component_type: ComponentType
+    group: ElementGroup
+    name: str
+    blocks: list[Block] = Field(min_length=1)
+    cuts: list[Block] = Field(default_factory=list, description="Taken out of the blocks")
+    material_id: str
+    floor_id: str | None = Field(None, description="None for the setting, which is no part of the building")
+    source_ids: list[str] = Field(default_factory=list)
+    assumption_id: str
+    origin_type: OriginType = OriginType.PROPOSED
+    rationale: str = ""
+
+    @model_validator(mode="after")
+    def _check(self) -> ProposedElement:
+        allowed = FREE_STANDING | FACADE_ADDITIONS | {ComponentType.PARAPET, ComponentType.COPING}
+        if self.component_type not in allowed:
+            raise ValueError(f"{self.component_type} cannot be added by a concept")
+        if (self.group == "SETTING") != (self.floor_id is None):
+            raise ValueError("only the setting belongs to no floor")
+        return self
+
+    @property
+    def span(self) -> tuple[float, float]:
+        spans = [b.span for b in self.blocks]
+        return min(s[0] for s in spans), max(s[1] for s in spans)
+
+
 class FacadeTreatment(Contract):
     facade_id: str
     wall_ids: list[str]
@@ -115,6 +183,9 @@ class RoofSpec(Contract):
     ridge_along_x: bool | None = None
     material_id: str
     parapet_material_id: str | None = None
+    open_to: list[Polygon2] = Field(
+        default_factory=list, description="Areas beside this roof that people can walk onto, so no parapet stands between"
+    )
     origin_type: OriginType = OriginType.PROPOSED
 
 
@@ -136,6 +207,10 @@ class ExteriorConcept(Contract):
         default_factory=dict, description="floor_id -> material of slab edges and columns"
     )
     components: list[FacadeComponent] = Field(default_factory=list)
+    column_finishes: dict[str, str] = Field(
+        default_factory=dict, description="column_id -> material, where a column differs from its floor"
+    )
+    elements: list[ProposedElement] = Field(default_factory=list, description="Stair tower, portico and setting")
     roofs: list[RoofSpec] = Field(default_factory=list)
     slab_thickness: float | None = None
     plinth_height: float | None = None
@@ -156,4 +231,6 @@ class DesignPreferences(Contract):
     accent_color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
     parapet_height: float | None = Field(None, ge=0, le=2.0)
     sunshades: bool = True
+    stair_tower: bool = Field(True, description="Enclose a stair drawn in front of the house, up to the roof")
+    setting: bool = Field(True, description="Show a boundary wall, gate, paving and road around the house")
     notes: str = Field("", max_length=2000)

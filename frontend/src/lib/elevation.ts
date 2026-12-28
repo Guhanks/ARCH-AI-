@@ -101,6 +101,21 @@ export function elevation(u: Uabm, side: Side, design?: Exterior | null): Shape[
       for (let s = xa; s < xb; s += k.slat_spacing * 2) box(s, Math.min(s + k.slat_spacing, xb), k.z_bottom, k.z_top, depth, fill, "part", k.component_id);
     } else box(x(a), x(b), k.z_bottom, k.z_top, depth, fill, "part", k.component_id);
   }
+  for (const e of design.elements) {
+    // The setting would hide the house. Lamps and hidden stairs say nothing in a sketch.
+    if (e.group === "SETTING" || e.component_type === "LIGHT" || e.component_type === "STAIR") continue;
+    const thin = e.component_type === "GLAZING" || e.component_type === "CLADDING";
+    for (const b of e.blocks) {
+      const plan: readonly (readonly number[])[] = b.outline?.exterior ?? b.points;
+      const zs = b.outline ? [b.z_bottom!, b.z_top!] : b.points.map((p) => p[2]);
+      const xs = plan.map(x);
+      const ns = plan.map(near);
+      const [a, c] = [Math.min(...xs), Math.max(...xs)];
+      const facing = c - a >= Math.max(...ns) - Math.min(...ns);
+      if (thin && !facing) continue;
+      box(a, c, Math.min(...zs), Math.max(...zs), Math.max(...ns) + (e.component_type === "GLAZING" ? 0.4 : thin ? 0.2 : 0), color(e.material_id, "#999999"), "part", e.element_id);
+    }
+  }
   for (const r of design.roofs) {
     const top = r.base_elevation + r.thickness;
     for (const area of r.outline) {

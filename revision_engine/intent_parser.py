@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import re
 
+from revision_engine.component_selector import LOOSE
 from revision_engine.vocabulary import (
     COMPASS,
+    GROUP_NAMES,
+    GROUPS,
     PARTS,
     ROOFS,
     SIDES,
@@ -29,6 +32,7 @@ _VERBS = (
     r"give|move|enlarge|widen|shift|put|cover|finish|get rid|take|resize|relocate|shrink|deepen|switch|convert|try"
 )
 _SPLIT = re.compile(rf"(?:\.(?!\d)|[;\n])+|,?\s*\b(?:and then|then|and|also|,)\s+(?=(?:also\s+|please\s+)?(?:{_VERBS})\b)|,\s*(?=(?:{_VERBS})\b)")
+_ADD = r"\b(?:add|put|include|install|build|give|want|need|show|bring back)\b"
 _REMOVE = r"\b(?:remove|delete|get rid of|take (?:away|off|out)|without|no more|drop)\b"
 _FABRIC = r"(?:windows?|doors?|ventilators?|openings?|walls?|rooms?|floors?|storeys?|stories|columns?|stair(?:case)?s?|courtyards?|footprint|plot|bed ?rooms?|kitchens?)"
 _GEOMETRY = re.compile(
@@ -64,7 +68,7 @@ def parse(text: str, concept: ExteriorConcept, uabm: UABM) -> RevisionPlan:
 def _refusal(clause: str) -> str | None:
     about_finish = find(TEXTURES, clause) or find_color(clause)
     without_parts = clause
-    for words in PARTS.values():
+    for words in [*GROUPS.values(), *PARTS.values()]:
         without_parts = re.sub(rf"\b(?:{words})\b", "", without_parts)
     if _GEOMETRY.search(without_parts) and not (about_finish and not re.search(r"\b(?:move|shift|add|insert)\b", clause)):
         if find(PARTS, clause) and not re.search(r"\b(?:move|shift|enlarge|widen)\b", clause):
@@ -95,18 +99,21 @@ def _read(clause: str, concept: ExteriorConcept, uabm: UABM) -> RevisionChange |
     style = find(STYLES, clause)
     if style and re.search(r"\b(?:style|look|feel|more|design|concept|make|switch|convert|try)\b", clause):
         return RevisionChange(operation="SET_STYLE", style=style)
-    part = find(PARTS, clause)
+    part, group = find(PARTS, clause), find(GROUPS, clause)
+    if group and not part:
+        return _group(clause, concept, *group, color, texture)
+    in_front = [e for e in concept.elements if e.component_type is part and part in LOOSE]
     if part and re.search(_REMOVE, clause):
         present = [k for k in concept.components if k.component_type is part]
-        if not present:
+        if not (present or in_front):
             return f"There is no {part.value.lower()} in this design to remove."
         return RevisionChange(operation="REMOVE_COMPONENTS", component_type=part, **where)
-    if part is ComponentType.SUNSHADE and re.search(r"\b(?:add|put|include|install|give|want|need)\b", clause):
+    if part is ComponentType.SUNSHADE and re.search(_ADD, clause):
         return RevisionChange(operation="ADD_SUNSHADES", value=find_length(clause), **where)
     if part and not (texture or color):
         return _depth(clause, part, concept, where)
     if part:
-        used = {k.material_id for k in concept.components if k.component_type is part}
+        used = {k.material_id for k in [*concept.components, *in_front] if k.component_type is part}
         if not used:
             return f"There is no {part.value.lower()} in this design."
         return _recolor(sorted(used)[0], concept, color, texture)
@@ -120,6 +127,23 @@ def _read(clause: str, concept: ExteriorConcept, uabm: UABM) -> RevisionChange |
         return _recolor("M-TRIM", concept, color, texture)
     if where or _ALL_WALLS.search(clause):
         return RevisionChange(operation="SET_FACADE_MATERIAL", color=color, texture=texture, **where)
+    return None
+
+
+def _group(clause, concept, group, kind, color, texture) -> RevisionChange | str | None:
+    """An edit to the stair tower, the portico or what stands around the house."""
+    name = kind.value.replace("_", " ").lower() if kind else GROUP_NAMES[group]
+    there = [e for e in concept.elements if e.group == group and kind in (None, e.component_type)]
+    if re.search(_REMOVE, clause):
+        if not there:
+            return f"There is no {name} in this design to remove."
+        return RevisionChange(operation="REMOVE_COMPONENTS", element_group=group, component_type=kind)
+    if color or texture:
+        if not there or kind is ComponentType.LAWN:
+            return None if there else f"There is no {name} in this design."
+        return RevisionChange(operation="SET_FACADE_MATERIAL", element_group=group, component_type=kind, color=color, texture=texture)
+    if re.search(_ADD, clause):
+        return RevisionChange(operation="ADD_ELEMENTS", element_group=group, component_type=kind)
     return None
 
 

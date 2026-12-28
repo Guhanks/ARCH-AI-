@@ -16,6 +16,19 @@ file, measures its triangles and compares those.
 | Provenance | A part has no source, or claims to be confirmed when it was proposed |
 | Assumptions | An assumption that matters was not accepted by a person |
 
+## Parts in front of the house
+
+A stair tower, a portico and the street setting are described in the design as named blocks. The checker accepts one only
+if all of this is true:
+
+- It names the drawn stair, walls or columns it stands on, and they exist. The setting names nothing and is on no floor.
+- It stays near them: a tower ends at most 0.9 m beyond the drawn stair, its landing and the walls next to it, and
+  3.6 m above the roof. A portico ends 0.6 m beyond its columns and 1.3 m above the roof. The setting is at most 2.5 m
+  high.
+- It keeps out of the house, of every courtyard and of every door and window.
+- Its assumption is listed as one that matters, so that a person has to accept it.
+- In the finished file it has the planned place and height, and nothing unplanned stands beside it.
+
 ## Outcomes
 
 | Outcome | When |

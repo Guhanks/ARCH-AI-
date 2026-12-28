@@ -6,10 +6,10 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 
 | Suite | Result |
 |---|---|
-| Python, against the running stack | 1064 passed, none skipped |
+| Python, against the running stack | 1158 passed, none skipped |
 | Browser, against the development site | 5 of 5 |
-| Browser, against the production site, before the reader was extended for the first real drawing | 4 of 4 |
-| Frontend units | 9 passed |
+| Browser, against the production site, before the first real drawing and the street view | 4 of 4 |
+| Frontend units | 10 passed |
 | SketchUp extension against a stand-in for SketchUp | 5 passed |
 | [Benchmark](docs/testing/benchmark-results.md), 15 kinds of building as DXF and PDF | Every target met. 0 of 644 deliberately broken designs and models approved |
 | Production: backup restored into an empty installation | Same project, same files, new export works |
@@ -22,9 +22,9 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 | 1. Drawing intelligence | DXF, PDF with or without layers, several plans on one sheet, layer roles, schedules, basic scans | **One real drawing tested.** On scans, doors and curves can be missed |
 | 2. Orientation and geometry | Scale, north, walls, curves, openings, rooms, courtyards, corrections by hand | Correcting has no undo button; earlier versions are kept |
 | 3. Architectural intelligence | Shape, wings, facades, room connections, floor alignment, split levels | Elevations and sections are recognised as such, but heights are not read from them |
-| 4. Exterior design and AACS | Four styles, three roof types, ten checks at two gates | Pitched roofs only on outlines made of rectangles. Plot limits are not checked |
+| 4. Exterior design and AACS | Four styles, three roof types, stair tower and portico on what the plan shows, street setting, ten checks at two gates | Pitched roofs only on outlines made of rectangles. Tower and portico only with a flat roof in the modern styles. Plot limits are not checked |
 | 5. 3D geometry | One closed solid per component, GLB, COLLADA, IFC4, Blender | IFC files were read back, but not opened in a BIM program |
-| 6. Validation and rendering | Measurement of the finished file, seven views, three qualities, image check | Processor only: about a minute for one high-quality view of a small villa |
+| 6. Validation and rendering | Measurement of the finished file, eight views, four kinds of light, plants and sky, three qualities, image check | Processor only: about a minute for the street view in standard quality |
 | 7. SketchUp | `.skp` export with groups, tags, materials and IDs; extension to check it | **Never opened in SketchUp.** [Checklist](geometry_engine/sketchup/README.md) |
 | 8. Changes and production | Requests in sentences or forms, proof of what stayed the same, rollback, reports, backup, monitoring | Sentences are matched by rules until there is a Gemini key. No load test |
 
@@ -55,4 +55,4 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 3. Read floor heights and openings from sections and elevations.
 4. Check setbacks and plot limits.
 5. Undo in the geometry editor.
-6. Build outside stairs and garden walls. Today the design only names them.
+6. Take the boundary wall, gate and levels of the site from the plot plan, when a drawing has one. Today they are staged.

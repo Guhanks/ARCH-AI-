@@ -29,16 +29,28 @@ PARTS = {
     C.BAND: r"bands?|string courses?|floor lines?",
     C.CLADDING: r"cladding|feature (wall|bay|panel)s?|accent (wall|panel)s?|base course",
     C.STEPS: r"entrance steps|steps",
+    C.LIGHT: r"lamps?|lights|(wall|down|spot|gate)[- ]?lights?",
 }
+#: Whole groups in front of the house, or one kind of part within a group.
+GROUPS = {
+    ("STAIR_TOWER", None): r"stair(case)?[- ]?(towers?|rooms?|blocks?|enclosures?|head ?rooms?)|towers?|mumt(y|ies)",
+    ("PORCH", None): r"porticos?|(car[- ]?)?porch(es)?|car ?ports?",
+    ("SETTING", C.GATE): r"gates?",
+    ("SETTING", C.BOUNDARY_WALL): r"(compound|boundary|plot|garden|perimeter)[- ]walls?|fences?|fencing",
+    ("SETTING", C.LAWN): r"lawns?|grass",
+    ("SETTING", None): r"surroundings|setting|gardens?|roads?|streets?|driveways?|paving|kerbs?|landscap(e|ing)",
+}
+GROUP_NAMES = {"STAIR_TOWER": "stair tower", "PORCH": "portico", "SETTING": "surroundings"}
 TEXTURES = {
-    "BRICK": r"brick(s|work)?", "STONE": r"stone|granite|sandstone|laterite|slate",
+    "TRAVERTINE": r"travertine", "SLATE": r"(dark )?slate", "BRICK": r"brick(s|work)?",
+    "STONE": r"stone|granite|sandstone|laterite",
     "WOOD": r"wood(en)?|timber|teak", "CONCRETE": r"concrete|cement",
     "PLASTER": r"plaster(ed)?|stucco|render(ed)?|paint(ed)?", "TILE": r"tiles?|tiled",
     "METAL": r"metal(lic)?|alumini?um|steel|zinc",
 }  # fmt: skip
 DEFAULT_COLOR = {
     "BRICK": "#A4553A", "STONE": "#A89F91", "WOOD": "#9A6B43", "CONCRETE": "#9C9B97", "PLASTER": "#ECEAE4",
-    "TILE": "#A65A3C", "METAL": "#5A5F63",
+    "TILE": "#A65A3C", "METAL": "#5A5F63", "TRAVERTINE": "#E4D9C6", "SLATE": "#343A41",
 }  # fmt: skip
 COLORS = {
     "off-white": "#F1EEE6", "off white": "#F1EEE6", "white": "#F5F4F0", "cream": "#EFE6D0", "ivory": "#F2EBDA",

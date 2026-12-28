@@ -146,7 +146,10 @@ def test_sill_follows_from_the_schedule_height():
     assert w1.sill_height.origin_type == "DERIVED" and "W1" in w1.sill_height.source
 
 
-@pytest.mark.parametrize("style", list(DesignStyle))
+PITCHED = [DesignStyle.TROPICAL, DesignStyle.TRADITIONAL]
+
+
+@pytest.mark.parametrize("style", PITCHED)
 def test_portico_columns_carry_a_proposed_roof(style):
     u = reviewed()
     c = design(u, 1, "C-1", style, DesignPreferences())
@@ -167,7 +170,7 @@ def test_portico_columns_carry_a_proposed_roof(style):
 
 def test_what_the_model_leaves_out_is_said():
     u = reviewed()
-    c = design(u, 1, "C-1", DesignStyle.CONTEMPORARY, DesignPreferences())
+    c = design(u, 1, "C-1", DesignStyle.CONTEMPORARY, DesignPreferences(stair_tower=False))
     said = next(a for a in c.assumptions if a.assumption_id.startswith("A-OUTSIDE"))
     assert said.critical and "1 stair and 2 walls outside the house" in said.statement
     drawn = {s.stair_id for s in u.floors[0].stairs} | {w.wall_id for w in u.floors[0].walls if w.wall_type is WallType.UNKNOWN}
@@ -180,7 +183,7 @@ def test_steps_lead_to_doors_only():
     u = reviewed()
     kind = {o.opening_id: o.opening_type for o in u.floors[0].openings}
     assert "VENTILATOR" in kind.values()
-    c = design(u, 1, "C-1", DesignStyle.CONTEMPORARY, DesignPreferences())
+    c = design(u, 1, "C-1", DesignStyle.TRADITIONAL, DesignPreferences())
     led_to = {k.host_opening_id for k in c.components if k.component_type == "STEPS"}
     led_to |= {i for a in c.assumptions if a.assumption_id.startswith("A-STEPS") for i in a.element_ids}
     assert led_to and {kind[i] for i in led_to} == {"DOOR"}
@@ -188,7 +191,7 @@ def test_steps_lead_to_doors_only():
 
 def test_deep_roof_without_columns_is_refused():
     u = reviewed()
-    c = design(u, 1, "C-1", DesignStyle.CONTEMPORARY, DesignPreferences())
+    c = design(u, 1, "C-1", DesignStyle.TRADITIONAL, DesignPreferences())
     porch = max((k for k in c.components if k.component_type == "CANOPY"), key=lambda k: k.projection)
     porch.projection = 3.5
     assert check_concept(u, c, 1).outcome == "APPROVED"  # the drawn columns are under it

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from adaptability_engine.context import Context
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, note, result
 from shared.contracts.validation import CheckResult, Finding
-from shared.enums import FACADE_ADDITIONS, ApprovalStatus, OriginType
+from shared.enums import FACADE_ADDITIONS, FREE_STANDING, ApprovalStatus, OriginType
 
 
 def _proposed_only(kind: str) -> bool:
-    return kind in {t.value for t in FACADE_ADDITIONS} | {"PARAPET", "COPING"}
+    return kind in {t.value for t in FACADE_ADDITIONS | FREE_STANDING} | {"PARAPET", "COPING"}
 
 
 def check_concept(ctx: Context) -> CheckResult:
@@ -27,7 +28,8 @@ def check_concept(ctx: Context) -> CheckResult:
     for r in c.roofs:
         if r.origin_type is OriginType.CONFIRMED:
             out.append(fail("ORIGIN_WRONG", f"{r.roof_id} is marked as confirmed, but no drawing shows it.", [r.roof_id]))
-    return result("PROVENANCE", out, max(1, len(c.components) + len(c.roofs)))
+    out += elements.declared(ctx)
+    return result("PROVENANCE", out, max(1, len(c.components) + len(c.roofs) + len(c.elements)))
 
 
 def check_model(ctx: Context) -> CheckResult:
@@ -36,6 +38,7 @@ def check_model(ctx: Context) -> CheckResult:
     known = {f.floor_id for f in u.floors} | set(u.walls()) | set(u.openings())
     known |= {x.column_id for f in u.floors for x in f.columns}
     known |= {k.component_id for k in c.components} | {r.roof_id for r in c.roofs}
+    known |= {e.element_id for e in c.elements}
     origins = {o.value for o in OriginType}
     for m in ctx.model.components:
         if not m.origin_type or m.origin_type not in origins:

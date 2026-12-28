@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from shapely import make_valid
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
@@ -20,6 +21,36 @@ from shared.geometry_types import Point2, Polygon2
 
 ROUND = 5
 CRACK = 0.006  # metres
+
+
+@dataclass(frozen=True)
+class Frame:
+    """Plan coordinates as a person on the road sees them: ``u`` to the right, ``v`` towards the road."""
+
+    front: float  # plan angle of the front
+
+    @property
+    def _axes(self) -> tuple[Point2, Point2]:
+        a = math.radians(self.front)
+        out = (round(math.cos(a), 12), round(math.sin(a), 12))
+        return (-out[1], out[0]), out
+
+    def uv(self, p: Sequence[float]) -> Point2:
+        right, out = self._axes
+        return p[0] * right[0] + p[1] * right[1], p[0] * out[0] + p[1] * out[1]
+
+    def xy(self, u: float, v: float) -> Point2:
+        right, out = self._axes
+        return u * right[0] + v * out[0], u * right[1] + v * out[1]
+
+    def bounds(self, geom: BaseGeometry) -> tuple[float, float, float, float]:
+        """(u0, v0, u1, v1)"""
+        pts = [self.uv(p) for g in polygons(geom, 0.0) for p in g.exterior.coords]
+        us, vs = [p[0] for p in pts], [p[1] for p in pts]
+        return min(us), min(vs), max(us), max(vs)
+
+    def rect(self, u0: float, v0: float, u1: float, v1: float) -> Polygon:
+        return Polygon([self.xy(u0, v0), self.xy(u1, v0), self.xy(u1, v1), self.xy(u0, v1)])
 
 
 def to_shapely(poly: Polygon2) -> Polygon:

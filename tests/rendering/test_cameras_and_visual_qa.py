@@ -10,8 +10,9 @@ from PIL import Image
 
 from geometry_engine.interchange.glb import write_glb
 from geometry_engine.kernel import build_model
-from rendering_engine.cameras import camera
+from rendering_engine.cameras import bearing, camera, frame_size
 from rendering_engine.presets import LIGHTING, place_sun
+from rendering_engine.surroundings import Axes, planting
 from shared.contracts.export import ALL_VIEWS
 from tests.benchmarks.shapes import ALL
 from tests.helpers import approved_concept, building
@@ -129,3 +130,71 @@ def test_sun_is_real_only_when_place_and_north_are_known():
     assert sun.basis == "SOLAR"
     assert 180 < sun.plan_angle < 360  # southern sky for a northern latitude
     assert sun.altitude < 46  # never higher than noon at the equinox
+
+
+# -- the view from the street --------------------------------------------------------
+def test_street_view_stands_on_the_road_at_eye_level():
+    m = _model("l_shaped")
+    w, h = frame_size("street", 1600, 900)
+    assert (w, h) == (1600, 1200) and frame_size("front", 1600, 900) == (1600, 900)
+    lo, hi = m.manifest.bounds_min, m.manifest.bounds_max
+    for lean in (-1, 1):
+        c = camera("street", lo, hi, 270.0, w, h, lean)
+        assert c.forward == pytest.approx((0, 1, 0)) and not c.orthographic
+        assert 1.2 < c.position[2] < 2.2 and c.position[1] < lo[1] - 6
+        foot, top = c.project(((lo[0] + hi[0]) / 2, lo[1], 0.0)), c.project((lo[0], lo[1], hi[2]))
+        assert foot[1] < 0.95 * h and top[1] > 0.03 * h  # road below the house, sky above it
+
+
+def test_corner_views_look_from_the_entrance_side():
+    assert bearing("perspective_front", -1) == -bearing("perspective_front", 1) != 0
+    assert bearing("left", 1) == bearing("left", -1)
+
+
+def test_size_is_that_of_the_house_alone():
+    u = building("l_shaped")
+    with_street, bare = approved_concept(u, "CONTEMPORARY"), approved_concept(u, "CONTEMPORARY")
+    bare.elements = []
+    a, b = build_model(u, with_street, "M-1").manifest, build_model(u, bare, "M-1").manifest
+    assert len(a.components) > len(b.components) and (a.bounds_min, a.bounds_max) == (b.bounds_min, b.bounds_max)
+
+
+def test_street_is_no_part_of_the_image_check():
+    u = building("l_shaped")
+    with_street, bare = approved_concept(u, "CONTEMPORARY"), approved_concept(u, "CONTEMPORARY")
+    bare.elements = []
+    a, b = (_triangles(write_glb(build_model(u, c, "M-1"))) for c in (with_street, bare))
+    assert a.shape == b.shape
+
+
+# -- plants ----------------------------------------------------------------------------
+HOUSE = (0.0, -10.0, 9.0, 0.0)
+SETTING = {
+    "PAVING-S-YARD": (-1.5, -11.0, 10.5, 3.0), "LAWN-S-YARD": (0.0, 1.0, 4.0, 3.0),
+    "LAWN-S-VERGE": (-8.0, 3.2, 17.0, 4.6), "PAVING-S-MOUTH": (5.0, 3.2, 8.5, 4.6),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("right", [True, False])
+@pytest.mark.parametrize("setting", [SETTING, {}])
+def test_plants_keep_clear_of_the_house_and_the_drive(right, setting):
+    plants = planting(HOUSE, setting, right)
+    assert plants == planting(HOUSE, setting, right)  # the same picture every time
+    assert {"tree", "bush", "palm"} <= {p.kind for p in plants}
+    for p in plants:
+        assert not (HOUSE[0] < p.u < HOUSE[2] and HOUSE[1] < p.v < HOUSE[3]), p
+        if setting and p.v < 5:
+            assert not (5.2 < p.u < 8.3 and p.v > 0), p
+
+
+def test_road_coordinates_turn_with_the_front():
+    for front in (270.0, 0.0, 33.0, 180.0):
+        a = Axes(front)
+        x, y = a.xy(*a.uv(3.0, -2.0))
+        assert (x, y) == pytest.approx((3.0, -2.0))
+    assert Axes(270.0).uv(3.0, -2.0) == pytest.approx((3.0, 2.0))  # the road is south: right is east
+
+
+def test_evening_is_staged_and_day_follows_the_sun():
+    assert place_sun(270, LIGHTING["EVENING"], 90, 45.0).basis == "PRESENTATION"
+    assert LIGHTING["EVENING"].lamps and not LIGHTING["DAY"].lamps

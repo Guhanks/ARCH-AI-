@@ -11,6 +11,10 @@ from __future__ import annotations
 from shared.contracts.concept import ExteriorConcept
 from shared.contracts.export import RevisionImpact
 from shared.contracts.model import ModelManifest
+from shared.enums import ComponentType as C
+
+WRAPS = {C.BAND, C.CLADDING}  # these run round a corner, so the one next to a changed one ends differently
+GROUND = {C.PAVING, C.LAWN, C.KERB, C.ROAD}  # these stop where something stands on them
 
 
 def selected(before: ExteriorConcept, after: ExteriorConcept, manifests: list[ModelManifest]) -> set[str]:
@@ -28,6 +32,16 @@ def selected(before: ExteriorConcept, after: ExteriorConcept, manifests: list[Mo
     }  # fmt: skip
     old_k, new_k = ({k.component_id: k for k in c.components} for c in (before, after))
     out |= {i for i in {*old_k, *new_k} if old_k.get(i) != new_k.get(i)}
+    runs = {(k.component_type, k.z_bottom, k.z_top) for x in (old_k, new_k) for i, k in x.items()
+            if i in out and k.component_type in WRAPS}  # fmt: skip
+    out |= {k.component_id for k in after.components if (k.component_type, k.z_bottom, k.z_top) in runs}
+    old_e, new_e = ({e.element_id: e for e in c.elements} for c in (before, after))
+    moved = {i for i in {*old_e, *new_e} if old_e.get(i) != new_e.get(i)}
+    out |= moved
+    if moved:
+        out |= {i for i, e in new_e.items() if e.component_type in GROUND}
+    out |= {f"COLUMN-{i}" for i in {*before.column_finishes, *after.column_finishes}
+            if before.column_finishes.get(i) != after.column_finishes.get(i)}  # fmt: skip
     old_r, new_r = ({r.roof_id: r for r in c.roofs} for c in (before, after))
     roofs = {i for i in {*old_r, *new_r} if old_r.get(i) != new_r.get(i)}
     old_m, new_m = ({m.material_id: m for m in c.materials} for c in (before, after))

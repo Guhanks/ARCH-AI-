@@ -10,7 +10,8 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from ai_engine.agents.exterior_design.styles import GLASS, INTERIOR, PLINTH, STYLES, Style
+from ai_engine.agents.exterior_design.extensions import Extensions
+from ai_engine.agents.exterior_design.styles import GLASS, INTERIOR, METAL, PLINTH, STYLES, Style
 from ai_engine.agents.exterior_design.wording import CHOSEN, MOOD, intent
 from architecture_engine.facade import opening_range
 from architecture_engine.massing import (
@@ -44,7 +45,7 @@ from shared.enums import (
     RoofType,
     Severity,
 )
-from shared.plan_geometry import from_shapely, strip_on_path, union_of
+from shared.plan_geometry import from_shapely, polygons, strip_on_path, union_of
 
 EDGE = 0.05  # keep additions this far from facade ends
 SHADE_OVERLAP = 0.15
@@ -109,23 +110,30 @@ class _Designer:
         self.u, self.s, self.p, self.c = uabm, style, prefs, concept
         self.openings = uabm.openings()
         self.count = 0
+        self.around = Extensions(uabm, style, prefs, concept)
 
     def run(self) -> None:
         c, s = self.c, self.s
         c.materials = [
             s.primary, s.secondary, s.accent, s.trim, s.frame, s.door, s.roof, GLASS, INTERIOR, PLINTH,
+            METAL,
         ]  # fmt: skip
         c.slab_thickness = self.u.vertical.slab_thickness.value
         c.plinth_height = self.u.vertical.plinth_height.value
         c.floor_finishes = {f.floor_id: self._wall_material(f) for f in self.u.floors}
         self._massing()
         self._opening_mappings()
+        towers = {f.floor_id for f in self.u.floors if self.around.build_tower(f)}
+        porches = {f.floor_id for f in self.u.floors if self.around.build_porch(f)}
         self._roofs()
         for floor in self.u.floors:
-            self._porch(floor)
-            self._outside(floor)
+            if floor.floor_id not in porches:
+                self._porch(floor)
+            self._outside(floor, floor.floor_id in towers)
         for facade in self.u.facades:
             self._facade(facade)
+        if self.p.setting:
+            self.around.build_setting()
         self._assume()
         c.design_intent = intent(c)
 
@@ -159,8 +167,15 @@ class _Designer:
                         head_elevation=round(head, 4),
                         frame_material_id=self.s.door.material_id if is_door else self.s.frame.material_id,
                         treatment="main entrance" if o.opening_id == self.u.reasoning.main_entrance_id else "standard",
+                        panes=self._panes(o, head - sill),
                     )
                 )
+
+    def _panes(self, o: Opening, height: float) -> tuple[int, int] | None:
+        """Modern styles divide their windows into upright panes."""
+        if not self.s.modern or o.opening_type is not OpeningType.WINDOW:
+            return None
+        return max(2, round(o.width / 0.45)), 3 if height > 1.1 else 2 if height > 0.6 else 1
 
     def _roofs(self) -> None:
         wanted = self.p.roof_type or self.s.roof_type
@@ -193,8 +208,15 @@ class _Designer:
                         ridge_along_x=(x1 - x0) >= (y1 - y0) if pitched else None,
                         material_id=self.s.roof.material_id,
                         parapet_material_id=self._wall_material(floor),
+                        open_to=self._walkable(poly),
                     )
                 )
+
+    def _walkable(self, poly) -> list:
+        """A stair tower and the terrace it opens onto join the roof beside them."""
+        a = self.around
+        beside = [a.tower.plan.difference(poly), *([a.porch.plan] if a.porch else [])] if a.tower else []
+        return [from_shapely(p) for g in beside if g.distance(poly) < 0.01 for p in polygons(g, 0.01)]
 
     def _touches_taller(self, floor, poly) -> bool:
         """An overhanging roof would cut into a taller part of the building beside it."""
@@ -223,12 +245,13 @@ class _Designer:
         ceiling = min([top - slab, *(k.z_bottom for k in self.c.components if k.facade_id == f.facade_id)])
         ops = sorted((self._range(f, self.openings[o]) for o in f.opening_ids), key=lambda r: r[1])
         front = f.side is FacadeSide.FRONT
+        under = self.around.porch is not None and f.facade_id in self.around.porch.walls
         self.c.facade_treatments.append(
             FacadeTreatment(
                 facade_id=f.facade_id,
                 wall_ids=f.wall_ids,
-                # Whole storeys share a colour so volumes read as volumes.
-                material_id=self._wall_material(floor),
+                # Whole storeys share a colour so volumes read as volumes. The wall under a portico matches the tower.
+                material_id=self.s.stone.material_id if under else self._wall_material(floor),
                 note="courtyard face" if f.is_courtyard else (f.side.value.lower() if f.side else ""),
             )
         )  # fmt: skip
@@ -239,7 +262,7 @@ class _Designer:
             self._entrance(f, entrance, base, ceiling)
         if sits_on_ground(self.u, floor) and not f.is_courtyard:
             self._steps(f, ops)
-        if self.p.sunshades:
+        if self.p.sunshades and not under:
             self._shades(f, ops, ceiling, entrance)
         if f.is_courtyard:
             return
@@ -298,16 +321,19 @@ class _Designer:
             Assumption(assumption_id=f"A-PORCH-{floor.floor_id}", statement=text, critical=True, element_ids=ids)
         )
 
-    def _outside(self, floor) -> None:
+    def _outside(self, floor, enclosed: bool) -> None:
         """Say which drawn parts the model leaves out, so that nobody takes it for the whole plan."""
         stairs, walls = outdoor_parts(floor)
+        if enclosed:
+            used = {i for a in self.c.assumptions if a.assumption_id == f"A-TOWER-{floor.floor_id}" for i in a.element_ids}
+            stairs, walls = [s for s in stairs if s.stair_id not in used], [w for w in walls if w.wall_id not in used]
         named = [(len(stairs), "stair"), (len(walls), "wall")]
         parts = " and ".join(f"{n} {what}{'s' if n > 1 else ''}" for n, what in named if n)
         if parts:
             self.c.assumptions.append(
                 Assumption(
                     assumption_id=f"A-OUTSIDE-{floor.floor_id}", critical=True,
-                    statement=f"The plan shows {parts} outside the house. The model shows the house only, without them.",
+                    statement=f"The plan shows {parts} outside the house. The model leaves {'them' if len(stairs) + len(walls) > 1 else 'it'} out.",
                     element_ids=[s.stair_id for s in stairs] + [w.wall_id for w in walls],
                 )
             )  # fmt: skip
@@ -343,6 +369,8 @@ class _Designer:
     def _hits_building(self, f, u0, u1, z0, z1, offset, projection) -> bool:
         """True on a party wall or where another wing stands in the way."""
         plan = strip_on_path(f.path, u0, u1, offset, offset + projection)
+        if self.around.hits(plan, z0, z1):
+            return True
         for floor in self.u.floors:
             base, top = floor_span(self.u, floor)
             if sits_on_ground(self.u, floor):
@@ -363,6 +391,8 @@ class _Designer:
 
     def _entrance(self, f, entry, base, ceiling) -> None:
         o, u0, u1, _, head = entry
+        if self.around.porch and f.facade_id in self.around.porch.walls:
+            return  # the portico marks the way in
         if self.s.portal:
             top = min(head + 0.30, ceiling)
             side = min(0.30, u0 - EDGE, f.length - EDGE - u1, *self._gaps(f, entry))
@@ -381,6 +411,8 @@ class _Designer:
         for o, u0, u1, sill, _ in ops:
             if o.opening_type not in WAYS_IN or o.same_as or sill < 0.10:
                 continue
+            if self.around.porch and f.facade_id in self.around.porch.walls:
+                continue  # the portico floor is level with the door
             risers = math.ceil(sill / 0.17)
             depth = round(0.60 + 0.30 * (risers - 1), 2)  # a landing, then the treads
             if depth > 3.0 or not self._add(

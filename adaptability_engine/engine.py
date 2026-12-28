@@ -26,7 +26,7 @@ from shared.contracts.concept import ExteriorConcept
 from shared.contracts.validation import CheckResult, GateReport
 from shared.enums import GateOutcome, Severity
 
-ENGINE_VERSION = "1.0"
+ENGINE_VERSION = "1.1"
 Rule = Callable[[Context], CheckResult]
 
 CONCEPT_RULES: dict[str, Rule] = {

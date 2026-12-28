@@ -1,6 +1,6 @@
 # Benchmark results
 
-Made by `python -m scripts.evaluate_benchmarks` on 2026-12-28 08:30 UTC (Python 3.12.10, 15.6 s).
+Made by `python -m scripts.evaluate_benchmarks` on 2026-12-28 11:46 UTC (Python 3.12.10, 36.7 s).
 
 These 15 plans are drawn by this repository, each as DXF and as PDF, so the right answers are
 known exactly. Real office drawings are messier. **These numbers do not predict accuracy on real drawings.**
@@ -18,9 +18,9 @@ known exactly. Real office drawings are messier. **These numbers do not predict 
 | North arrow read within 0.5 degrees | 100 % | 100 % | 30 | yes |
 | Broken designs and models approved | 0 % | 0 % | 644 | yes |
 | Good designs and models refused | 0 % | 0 % | 120 | yes |
-| Expected parts present in the model file | 100 % | 100 % | 2408 | yes |
+| Expected parts present in the model file | 100 % | 100 % | 3428 | yes |
 | Exports that read back identical | 100 % | 100 % | 240 | yes |
-| Parts outside an edit left identical | 100 % | 100 % | 384 | yes |
+| Parts outside an edit left identical | 100 % | 100 % | 548 | yes |
 
 ## Misses
 
@@ -28,4 +28,5 @@ None.
 
 ## Real drawings
 
-None yet. `tests/golden/real/README.md` says how to add them.
+- **gf-plan-rev4.pdf** (compared with a hand check): no difference found
+  - floor 0: 20 walls, 6 doors, 5 windows, 65.65 m2

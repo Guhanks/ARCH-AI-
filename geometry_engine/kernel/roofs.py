@@ -28,7 +28,7 @@ def build_roofs(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
     for roof in concept.roofs:
         area = union_of(roof.outline)
         top = roof.base_elevation + roof.thickness
-        taller = _taller(uabm, roof.floor_id, top)
+        taller = unary_union([_taller(uabm, roof.floor_id, top), union_of(roof.open_to)])
         common = {"origin_type": OriginType.PROPOSED, "source_id": roof.roof_id, "floor_id": roof.floor_id}
         walls = roof.parapet_material_id or roof.material_id
         flat = roof.roof_type is RoofType.FLAT

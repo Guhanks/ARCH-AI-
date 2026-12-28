@@ -143,6 +143,22 @@ class ComponentType(StrEnum):
     BALCONY = "BALCONY"
     RAILING = "RAILING"
     STEPS = "STEPS"
+    # free-standing proposals around the house
+    STAIR_WALL = "STAIR_WALL"
+    STAIR_ROOF = "STAIR_ROOF"
+    STAIR = "STAIR"
+    GLAZING = "GLAZING"
+    PORCH_FLOOR = "PORCH_FLOOR"
+    PORCH_ROOF = "PORCH_ROOF"
+    PIER = "PIER"
+    LIGHT = "LIGHT"
+    # the setting: shown for presentation, never part of the building
+    BOUNDARY_WALL = "BOUNDARY_WALL"
+    GATE = "GATE"
+    PAVING = "PAVING"
+    LAWN = "LAWN"
+    KERB = "KERB"
+    ROAD = "ROAD"
 
 
 #: Components a designer may add. Everything else comes from the building itself.
@@ -158,6 +174,26 @@ FACADE_ADDITIONS = frozenset(
         ComponentType.BALCONY,
         ComponentType.RAILING,
         ComponentType.STEPS,
+    }
+)
+
+#: Parts that exist only as free-standing proposals: a stair tower, a portico, the garden and the road.
+FREE_STANDING = frozenset(
+    {
+        ComponentType.STAIR_WALL,
+        ComponentType.STAIR_ROOF,
+        ComponentType.STAIR,
+        ComponentType.GLAZING,
+        ComponentType.PORCH_FLOOR,
+        ComponentType.PORCH_ROOF,
+        ComponentType.PIER,
+        ComponentType.LIGHT,
+        ComponentType.BOUNDARY_WALL,
+        ComponentType.GATE,
+        ComponentType.PAVING,
+        ComponentType.LAWN,
+        ComponentType.KERB,
+        ComponentType.ROAD,
     }
 )
 

@@ -40,6 +40,20 @@ CLASSES: dict[str, tuple[str, str | None]] = {
     C.BALCONY: ("IfcSlab", "FLOOR"),
     C.RAILING: ("IfcRailing", "GUARDRAIL"),
     C.STEPS: ("IfcStair", "STRAIGHT_RUN_STAIR"),
+    C.STAIR_WALL: ("IfcWall", "SOLIDWALL"),
+    C.STAIR_ROOF: ("IfcSlab", "ROOF"),
+    C.STAIR: ("IfcStair", "HALF_TURN_STAIR"),
+    C.GLAZING: ("IfcWindow", "WINDOW"),
+    C.PORCH_FLOOR: ("IfcSlab", "FLOOR"),
+    C.PORCH_ROOF: ("IfcSlab", "ROOF"),
+    C.PIER: ("IfcColumn", "PILASTER"),
+    C.LIGHT: ("IfcLightFixture", "POINTSOURCE"),
+    C.BOUNDARY_WALL: ("IfcWall", "SOLIDWALL"),
+    C.GATE: ("IfcRailing", "USERDEFINED"),
+    C.PAVING: ("IfcCivilElement", None),
+    C.LAWN: ("IfcGeographicElement", "TERRAIN"),
+    C.KERB: ("IfcCivilElement", None),
+    C.ROAD: ("IfcCivilElement", None),
 }
 
 
@@ -110,5 +124,6 @@ def write_ifc(model: BuiltModel, uabm: UABM) -> bytes:
             "OriginType": part.origin_type.value, "MaterialId": part.material_id, "ModelId": m.model_id})  # fmt: skip
         contents.setdefault(part.floor_id, []).append(e)
     for floor_id, items in contents.items():
-        api.spatial.assign_container(f, products=items, relating_structure=storeys[floor_id])
+        # The setting belongs to the site, not to a storey.
+        api.spatial.assign_container(f, products=items, relating_structure=storeys[floor_id] if floor_id else site)
     return f.to_string().encode()

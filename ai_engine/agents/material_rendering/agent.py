@@ -19,7 +19,7 @@ class MaterialRenderingAgent(Agent[Input, Output]):
             RenderTask(
                 render_job_id=data.render_job_id, model_id=m.model_id, glb_key=data.glb_key,
                 glb_sha256=data.validation.glb_sha256, materials=m.materials, views=r.views, quality=r.quality,
-                lighting=r.lighting, front_direction=m.front_direction, north_angle=m.north_angle,
+                lighting=r.lighting, surroundings=r.surroundings, front_direction=m.front_direction, north_angle=m.north_angle,
                 latitude=data.latitude, output_prefix=data.output_prefix,
             )
         )  # fmt: skip

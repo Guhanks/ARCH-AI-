@@ -28,23 +28,28 @@ To look around first, `./dev.ps1 sample` adds a finished sample project and prin
 3. **Geometry.** Compare the rebuilt walls, doors, windows and rooms with the source, and correct them if needed.
 4. **Orientation, heights and site.** Confirm north, the front and the floor heights. Unknown values stay unknown.
 5. **Exterior concepts and fit check.** Generate designs, read the check report, accept the assumptions, approve one.
+   When the plan shows a stair or columns in front of the house, a modern design builds a stair tower and a portico on
+   them.
 6. **3D model.** Built from the approved design, then measured against the drawing before it is released.
-7. **Materials and changes.** Edit in the forms or in plain sentences, such as "make the window frames black".
-8. **Renders and export.** GLB, COLLADA, IFC, SketchUp and Blender files with a PDF report, in one ZIP.
+7. **Materials and changes.** Edit in the forms or in plain sentences, such as "make the window frames black"
+   or "remove the gate".
+8. **Renders and export.** Photorealistic pictures, best "From the street" in evening light. GLB, COLLADA, IFC, SketchUp and Blender files with a PDF report, in one ZIP.
 
 ## Know before you rely on it
 
 - **Only one real office drawing has been read so far**, a ground floor plotted from AutoCAD. After the reader was
   extended for that style, it matched a count by hand. That says little about other drawings: put a few more in
   [tests/golden/real](tests/golden/real/README.md) to find out.
-- The model holds the house itself. Stairs, garden walls and other parts drawn outside it are named in the design's
-  assumptions, not built.
+- A stair tower and a portico are proposals. The plan gives no heights for them, so you must accept them, and an
+  engineer must check them. With a pitched roof, an outside stair is only named in the design's assumptions.
+- The boundary wall, gate, paving, garden and road are not on the plan. They present the house and are not checked
+  against the plot. Plants, sky, curtains and lamp light are in the pictures only.
 - **SketchUp files have never been opened in SketchUp**, only read back by another program. There is a
   [checklist](geometry_engine/sketchup/README.md) for someone who has it.
 - Scanned plans get a basic reading, and everything found must be reviewed.
 - Nothing here is a structural, building-code or permit check.
-- Rendering uses the processor. On a 20-core computer one view of a small villa took 5 s as a draft and 54 s in high
-  quality. Expect longer on a smaller machine or a larger building.
+- Rendering uses the processor. On a 20-core computer one view of a small villa took 5 to 9 s as a draft and 35 to 75 s
+  in standard quality with plants and evening light. Expect longer on a smaller machine or a larger building.
 - PyMuPDF (AGPL or paid) and Blender (GPL) have licences that matter if you sell or host this.
   See [Licences](ARCHITECTURE.md#licences).
 

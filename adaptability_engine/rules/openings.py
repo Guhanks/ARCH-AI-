@@ -9,6 +9,7 @@ from shapely.geometry import Point
 
 from adaptability_engine.context import Context
 from adaptability_engine.geometry_checks import gap_along, on_path
+from adaptability_engine.rules import elements
 from adaptability_engine.rules.base import fail, insufficient, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
@@ -65,6 +66,7 @@ def check_concept(ctx: Context) -> CheckResult:
                 out.append(fail(f"OPENING_{label.upper()}_CHANGED", f"The {label} of {name} changed.", [oid],
                                 round(want, 4), round(got, 4), ctx.tol.size, critical=True))  # fmt: skip
     out += _covered_in_concept(ctx, source)
+    out += elements.openings_clear(ctx)
     return result("OPENINGS", out, len(source))
 
 
@@ -201,7 +203,8 @@ def _heights(ctx, o, line, at, z0, z1, low, ceiling) -> list[Finding]:
 def _covered_in_model(ctx: Context) -> list[Finding]:
     out = []
     openings = ctx.uabm.openings()
-    blocking = [C.CLADDING, C.SCREEN, C.FIN, C.PORTAL, C.BAND, C.SUNSHADE, C.CANOPY, C.PARAPET, C.ROOF, C.SLAB, C.BALCONY]
+    blocking = [C.CLADDING, C.SCREEN, C.FIN, C.PORTAL, C.BAND, C.SUNSHADE, C.CANOPY, C.PARAPET, C.ROOF, C.SLAB, C.BALCONY,
+                *elements.BLOCKING]  # fmt: skip
     for facade in ctx.uabm.facades:
         for oid in facade.opening_ids:
             o = openings[oid]

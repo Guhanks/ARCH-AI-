@@ -42,7 +42,7 @@ function Inspect({ m }: { m: ModelDetail }) {
   const { data: concept } = useConcept(m.concept_id);
   const types = useMemo(() => [...new Set(parts.map((c) => c.component_type))], [parts]);
   const floors = useMemo(() => [...new Set(parts.map((c) => c.floor_id).filter(Boolean))] as string[], [parts]);
-  const hidden = useMemo(() => new Set(parts.filter((c) => off.has(`t:${c.component_type}`) || (c.floor_id && off.has(`f:${c.floor_id}`)) || off.has(`o:${c.origin_type}`)).map((c) => c.component_id)), [parts, off]);
+  const hidden = useMemo(() => new Set(parts.filter((c) => off.has(`t:${c.component_type}`) || (c.floor_id && off.has(`f:${c.floor_id}`)) || off.has(`o:${c.origin_type}`) || (!c.floor_id && off.has("around"))).map((c) => c.component_id)), [parts, off]);
   const flip = (k: string) => { const n = new Set(off); if (!n.delete(k)) n.add(k); setOff(n); };
   const part = parts.find((c) => c.component_id === selected);
   const v = m.validation;
@@ -62,11 +62,12 @@ function Inspect({ m }: { m: ModelDetail }) {
           <Facts items={[["Design", m.concept_name], ["Parts", m.components], ["Size", <span className="num" key="s">{m.manifest.bounds_max.map((x, i) => (x - m.manifest.bounds_min[i]).toFixed(2)).join(" × ")} m</span>]]} />
           {m.status === "VALIDATED" && <div className="mt-4 flex flex-wrap gap-2">{[["../renders", "Render"], ["../materials", "Edit materials"], ["../export", "Export"]].map(([to, name]) => <Link key={to} to={`${to}?m=${m.id}`} className="inline-flex min-h-10 items-center rounded border border-line px-3 font-medium hover:border-blue hover:text-blue">{name}</Link>)}</div>}
         </Panel>
-        {part && <Part c={part} material={m.manifest.materials.find((x) => x.material_id === part.material_id)?.name} reason={concept?.concept.components.find((x) => x.component_id === part.component_id)?.rationale} onClose={() => setSelected(null)} />}
+        {part && <Part c={part} material={m.manifest.materials.find((x) => x.material_id === part.material_id)?.name} reason={concept?.concept.components.find((x) => x.component_id === part.component_id)?.rationale ?? concept?.concept.elements.find((x) => x.element_id === part.component_id)?.rationale} onClose={() => setSelected(null)} />}
         <Panel title="Layers" side={off.size > 0 && <Button small tone="quiet" onClick={() => setOff(new Set())}>Show all</Button>}>
           <div className="grid grid-cols-2 gap-x-3">{types.map((t) => <Tick key={t} label={word(t)} checked={!off.has(`t:${t}`)} onChange={() => flip(`t:${t}`)} />)}</div>
           {floors.length > 1 && <div className="mt-2 grid grid-cols-2 gap-x-3 border-t border-line pt-2">{floors.map((f) => <Tick key={f} label={nameOf(f)} checked={!off.has(`f:${f}`)} onChange={() => flip(`f:${f}`)} />)}</div>}
-          <div className="mt-2 border-t border-line pt-2"><Tick label="Proposed additions" note="Turn off to see only what comes from your drawing" checked={!off.has("o:PROPOSED")} onChange={() => flip("o:PROPOSED")} /></div>
+          <div className="mt-2 border-t border-line pt-2"><Tick label="Proposed additions" note="Turn off to see only what comes from your drawing" checked={!off.has("o:PROPOSED")} onChange={() => flip("o:PROPOSED")} />
+            {parts.some((c) => !c.floor_id) && <Tick label="Around the house" note="Boundary wall, gate, paving and road, for presentation only" checked={!off.has("around")} onChange={() => flip("around")} />}</div>
         </Panel>
         <PartList parts={parts} selected={selected} onSelect={setSelected} />
         {v && v.structural.length > 0 && <Panel title="For the structural engineer"><p className="mb-2 text-sm text-soft">Pointers only. This application makes no statement about safety or building rules.</p><Findings items={v.structural} /></Panel>}

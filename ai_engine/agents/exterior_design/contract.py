@@ -28,7 +28,7 @@ Output = ExteriorConcept
 class Finish(BaseModel):
     name: str = Field(max_length=60)
     color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$", description="Hex colour such as #ECEAE4")
-    texture: Literal["NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL"]
+    texture: Literal["NONE", "PLASTER", "BRICK", "STONE", "WOOD", "CONCRETE", "TILE", "METAL", "TRAVERTINE", "SLATE"]
 
 
 class DesignBrief(BaseModel):

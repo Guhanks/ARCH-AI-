@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
+from shapely.geometry import Polygon
 
 from export_engine.asset_validator import reference_boxes, verify
 from geometry_engine.interchange.dae import write_dae
@@ -10,6 +12,7 @@ from geometry_engine.interchange.glb import write_glb
 from geometry_engine.interchange.ifc import write_ifc
 from geometry_engine.kernel import build_model
 from geometry_engine.kernel.faces import planar_faces
+from geometry_engine.kernel.solids import prism, to_mesh
 from geometry_engine.sketchup.writer import write_skp
 from shared.enums import DesignStyle
 from tests.benchmarks.shapes import ALL
@@ -18,7 +21,7 @@ from tests.helpers import approved_concept, building
 NAMES = [f().name for f in ALL]
 
 
-@pytest.mark.parametrize("style", [DesignStyle.TROPICAL, DesignStyle.TRADITIONAL])
+@pytest.mark.parametrize("style", list(DesignStyle))
 @pytest.mark.parametrize("name", NAMES)
 def test_every_format_reads_back(name, style):
     u = building(name)
@@ -78,3 +81,13 @@ def test_ifc_ids_are_stable_and_classes_are_real():
     openings = [o for o in u.openings().values()]
     assert len(first.by_type("IfcDoor")) == sum(o.opening_type == "DOOR" for o in openings)
     assert len(first.by_type("IfcWindow")) == sum(o.opening_type == "WINDOW" for o in openings)
+
+
+def test_a_slightly_bent_side_is_not_written_as_one_face():
+    """Two neighbours within the angle limit, but 5 thousandths of a millimetre off a common plane."""
+    outline = [(0, 0), (3, 0), (3, 1), (1.5, 1.000005), (0, 1)]
+    solid = prism(Polygon(outline), 0, 0.08)
+    for face in planar_faces(to_mesh(solid)):
+        points = to_mesh(solid).vertices[list(face.outer)]
+        normal = np.linalg.svd(points - points.mean(axis=0))[2][-1]
+        assert np.abs((points - points.mean(axis=0)) @ normal).max() < 1e-6
