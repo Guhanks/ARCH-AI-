@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
     token_hours: int = 12
     allow_registration: bool = False
+    registrations_per_quarter_hour: int = 10  # from one address
     cors_origins: str = ""
     log_level: str = "INFO"
     max_upload_mb: int = 100

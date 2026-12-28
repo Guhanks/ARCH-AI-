@@ -234,3 +234,21 @@ def test_gemini_adapter_request_and_errors():
     with pytest.raises(ProviderError, match="key is not valid"):
         ask(provider, model="gemini-x", system="s", prompt="p", answer=Answer)
     server.shutdown()
+
+
+def test_description_names_only_what_the_design_contains():
+    """The words follow the parts: a gable is not mentioned over a flat roof, nor shades that were removed."""
+    from ai_engine.agents.exterior_design.designer import design
+    from revision_engine.model_modifier import apply
+    from shared.contracts.concept import DesignPreferences
+    from shared.contracts.export import RevisionChange, RevisionPlan
+    from shared.enums import DesignStyle
+
+    u = building("courtyard")
+    c = design(u, 1, "C1", DesignStyle.TRADITIONAL, DesignPreferences())
+    assert "gable" not in c.design_intent
+    assert "flat roof" in c.design_intent and "shaded windows" in c.design_intent
+    plan = RevisionPlan(request="Remove the sunshades", changes=[RevisionChange(operation="REMOVE_COMPONENTS", component_type="SUNSHADE")])
+    assert "shaded" not in apply(u, c, plan, "C2").design_intent
+    blue = design(u, 1, "C3", DesignStyle.TRADITIONAL, DesignPreferences(primary_color="#3355AA"))
+    assert "ream plaster" not in blue.design_intent and "ream" not in blue.material("M-PRIMARY").name

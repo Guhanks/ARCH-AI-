@@ -15,7 +15,6 @@ from shared.enums import DesignStyle, RoofType
 class Style:
     style: DesignStyle
     title: str
-    intent: str
     primary: MaterialSpec
     secondary: MaterialSpec
     accent: MaterialSpec
@@ -52,7 +51,6 @@ STYLES: dict[DesignStyle, Style] = {
     DesignStyle.CONTEMPORARY: Style(
         DesignStyle.CONTEMPORARY,
         "Contemporary",
-        "Crisp planes in light plaster, a timber-clad entrance bay and slim dark horizontal shades.",
         _m("M-PRIMARY", "Off-white plaster", "#ECEAE4", "PLASTER", 0.85),
         _m("M-SECONDARY", "Warm grey plaster", "#A9A39A", "PLASTER", 0.85),
         _m("M-ACCENT", "Timber cladding", "#9A6B43", "WOOD", 0.6),
@@ -65,7 +63,6 @@ STYLES: dict[DesignStyle, Style] = {
     DesignStyle.MINIMALIST: Style(
         DesignStyle.MINIMALIST,
         "Minimalist",
-        "Plain white volumes, one exposed-concrete entrance bay and almost invisible shades.",
         _m("M-PRIMARY", "White plaster", "#F5F4F1", "PLASTER", 0.85),
         _m("M-SECONDARY", "Light grey plaster", "#D5D3CE", "PLASTER", 0.85),
         _m("M-ACCENT", "Exposed concrete", "#9C9A95", "CONCRETE", 0.8),
@@ -78,7 +75,6 @@ STYLES: dict[DesignStyle, Style] = {
     DesignStyle.TROPICAL: Style(
         DesignStyle.TROPICAL,
         "Tropical",
-        "Deep shades and overhanging roofs, timber screens and a laterite-coloured stone base.",
         _m("M-PRIMARY", "Cream plaster", "#EFE6D2", "PLASTER", 0.85),
         _m("M-SECONDARY", "Sand plaster", "#CDB893", "PLASTER", 0.85),
         _m("M-ACCENT", "Laterite stone", "#A5583A", "STONE", 0.9),
@@ -91,7 +87,6 @@ STYLES: dict[DesignStyle, Style] = {
     DesignStyle.TRADITIONAL: Style(
         DesignStyle.TRADITIONAL,
         "Traditional",
-        "Warm brick and cream plaster, string courses, a framed entrance and a tiled gable roof.",
         _m("M-PRIMARY", "Cream plaster", "#E9DDC4", "PLASTER", 0.85),
         _m("M-SECONDARY", "Ochre plaster", "#D2AE6D", "PLASTER", 0.85),
         _m("M-ACCENT", "Red brick", "#9B4A33", "BRICK", 0.9),

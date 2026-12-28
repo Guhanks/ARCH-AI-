@@ -32,14 +32,18 @@ def describe(change: RevisionChange, uabm: UABM, concept: ExteriorConcept) -> st
     if change.floor_id:
         where += f", {uabm.floor(change.floor_id).name.lower()}"
     part = (change.component_type.value.replace("_", " ").lower() + "s") if change.component_type else "parts"
-    look = " ".join(filter(None, [(change.texture or "").lower(), change.color or ""])).strip()
+    texture = "a smooth finish" if change.texture == "NONE" else (change.texture or "").lower()
+    look = " ".join(filter(None, [texture, change.color or ""])).strip()
+    known = concept.material(change.material_id or "")
+    material = known.name if known else (change.material_id or "")
     match change.operation:
         case "SET_FACADE_MATERIAL":
             count = len(select.facades(change, uabm))
-            return f"Finish {count} facade{'s' if count != 1 else ''}{where} in {look or change.material_id}."
+            return f"Finish {count} facade{'s' if count != 1 else ''}{where} in {look or material}."
         case "SET_MATERIAL_COLOR":
-            m = concept.material(change.material_id or "")
-            return f"Change {m.name if m else change.material_id} to {look}."
+            if known and change.texture == known.texture and change.color:
+                return f"Change the colour of {material} to {change.color}."
+            return f"Change {material} to {look}."
         case "SET_PARAPET_HEIGHT":
             return "Remove the parapet." if not change.value else f"Set the parapet to {change.value:.2f} m{where}."
         case "SET_ROOF_TYPE":

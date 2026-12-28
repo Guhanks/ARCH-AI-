@@ -11,6 +11,7 @@ import math
 from dataclasses import replace
 
 from ai_engine.agents.exterior_design.styles import GLASS, INTERIOR, PLINTH, STYLES, Style
+from ai_engine.agents.exterior_design.wording import CHOSEN, MOOD, intent
 from architecture_engine.facade import opening_range
 from architecture_engine.massing import cover_rectangles, floor_span, roof_region, sits_on_ground
 from architecture_engine.multifloor import missing_vertical
@@ -69,16 +70,16 @@ def design(
     """``custom`` replaces the library style, for example with parameters chosen by an AI model."""
     base = custom or STYLES[style]
     if prefs.primary_color:
-        base = replace(base, primary=base.primary.model_copy(update={"base_color": prefs.primary_color}))
+        base = replace(base, primary=base.primary.model_copy(update={"base_color": prefs.primary_color, "name": f"Plaster {CHOSEN}"}))
     if prefs.accent_color:
-        base = replace(base, accent=base.accent.model_copy(update={"base_color": prefs.accent_color}))
+        base = replace(base, accent=base.accent.model_copy(update={"base_color": prefs.accent_color, "name": f"{base.accent.texture.capitalize()} {CHOSEN}"}))
     concept = ExteriorConcept(
         concept_id=concept_id,
         project_id=uabm.metadata.project_id,
         building_version=building_version,
         name=f"{base.title} concept",
         style=style,
-        design_intent=base.intent,
+        design_intent=f"{MOOD[style]}.",
         generator=generator or GeneratorInfo(kind=GeneratorKind.RULE_BASED),
         north_angle=uabm.orientation.north_angle if uabm.orientation.north_known else None,
         front_direction=uabm.orientation.front_direction if uabm.orientation.front_known else None,
@@ -113,6 +114,7 @@ class _Designer:
         for facade in self.u.facades:
             self._facade(facade)
         self._assume()
+        c.design_intent = intent(c)
 
     # -- fabric ----------------------------------------------------------
     def _massing(self) -> None:
@@ -493,7 +495,8 @@ class _Designer:
         ]
         voids = [v for f in self.u.floors for v in f.voids if v.open_to_sky]
         if voids:
-            c.rationale.append(f"{len(voids)} open-to-sky space(s) stay open through the roof.")
+            c.rationale.append("The courtyard or shaft stays open to the sky." if len(voids) == 1
+                               else f"All {len(voids)} courtyards and shafts stay open to the sky.")
 
 
 __all__ = ["design", "missing_information"]

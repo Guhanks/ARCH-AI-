@@ -74,7 +74,9 @@ def approve(db: Session, row: DesignConcept, user: User, accepted: list[str], no
     if version.status != "APPROVED":
         raise Conflict("The building has changed since this concept was made. Generate concepts for the new version.")
     concept = load(row)
-    open_ones = [a for a in concept.assumptions if a.critical and a.assumption_id not in accepted]
+    # Accepted for this design now, or carried over word for word from the version it was made from.
+    open_ones = [a for a in concept.assumptions
+                 if a.critical and a.assumption_id not in accepted and a.approval_status is not ApprovalStatus.APPROVED]  # fmt: skip
     if open_ones:
         raise Blocked("Accept the open assumptions first, or change the design.", "ASSUMPTIONS_OPEN",
                       [a.model_dump(mode="json") for a in open_ones])  # fmt: skip

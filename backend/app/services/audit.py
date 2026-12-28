@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session
 
-from backend.app.models import ApprovalRecord, AuditLog
+from backend.app.models import ApprovalRecord, AuditLog, Project
 
 
 def record(
@@ -15,6 +16,8 @@ def record(
         AuditLog(user_id=user_id, project_id=project_id, action=action, entity_type=entity_type, entity_id=entity_id,
                  detail=detail)
     )  # fmt: skip
+    if project_id:  # the project list shows and sorts by the last activity
+        db.execute(update(Project).where(Project.id == project_id).values(updated_at=func.now()))
 
 
 def decide(

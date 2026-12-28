@@ -107,7 +107,9 @@ class Journey:
 
     def accept(self, revision: dict) -> dict:
         c = self.get(f"/concepts/{revision['result_id']}")["concept"]
-        self.post(f"/revisions/{revision['id']}/accept", {"accepted_assumptions": [a["assumption_id"] for a in c["assumptions"]]})
+        # What was accepted before, word for word, is not asked again.
+        open_ones = [a["assumption_id"] for a in c["assumptions"] if a["approval_status"] == "PENDING"]
+        self.post(f"/revisions/{revision['id']}/accept", {"accepted_assumptions": open_ones})
         self.job(revision["job"]["job_id"])
         return self.get(f"/projects/{self.project}/models")[0]
 

@@ -28,7 +28,7 @@ class ExteriorDesignAgent(Agent[Input, Output]):
         if data.assistant:
             try:
                 brief = self._brief(data)
-                custom, reasons = _style(brief, STYLES[data.style]), brief.rationale
+                custom, reasons = _style(brief, STYLES[data.style]), [brief.intent, *brief.rationale]
                 info = GeneratorInfo(kind=GeneratorKind.AI, model=data.assistant.design_model, prompt_version=PROMPT_VERSION)
             except ProviderError as exc:
                 notes.append(Issue(code="AI_UNAVAILABLE", severity=Severity.INFO,
@@ -80,7 +80,7 @@ def _style(b: DesignBrief, base: Style) -> Style:
         )  # fmt: skip
 
     return replace(
-        base, title=b.name, intent=b.intent, primary=finish(b.main_wall, base.primary),
+        base, title=b.name, primary=finish(b.main_wall, base.primary),
         secondary=finish(b.second_wall, base.secondary), accent=finish(b.accent, base.accent),
         trim=finish(b.trim, base.trim), frame=finish(b.window_frames, base.frame), door=finish(b.doors, base.door),
         roof=finish(b.roof, base.roof), roof_type=RoofType(b.roof_type), parapet=b.parapet_height,

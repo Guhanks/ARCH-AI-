@@ -62,11 +62,16 @@ def _database() -> bool:
 def _workers() -> dict[str, bool]:
     from workers.celery_app import app
 
-    try:
-        names = [next(iter(r)) for r in app.control.ping(timeout=1.5)]
-    except Exception:
-        names = []
-    return {
-        "worker": any(n.startswith("main@") for n in names),
-        "worker_blender": any(n.startswith("blender@") for n in names),
-    }
+    kinds = {"worker": "main@", "worker_blender": "blender@"}
+    found = dict.fromkeys(kinds, False)
+    # The first ping returns as soon as two workers answer. With more workers running, both answers can
+    # come from the same kind, so only then is the full time waited.
+    for limit in (len(kinds), None):
+        try:
+            names = [next(iter(r)) for r in app.control.ping(timeout=1.5, limit=limit)]
+        except Exception:
+            break
+        found = {kind: any(n.startswith(start) for n in names) for kind, start in kinds.items()}
+        if all(found.values()) or len(names) < len(kinds):
+            break
+    return found

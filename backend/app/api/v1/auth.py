@@ -27,7 +27,7 @@ def _token(user: User) -> S.TokenOut:
 def register(body: S.Register, request: Request) -> S.TokenOut:
     if not get_settings().allow_registration:
         raise Forbidden("New accounts are switched off. Ask the administrator.")
-    limit(request, "register", "", 10)
+    limit(request, "register", "", get_settings().registrations_per_quarter_hour)
     email = body.email.lower()
     try:
         with transaction() as db:

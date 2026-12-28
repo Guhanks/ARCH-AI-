@@ -160,3 +160,33 @@ def test_an_unreachable_queue_is_reported(me, approved, monkeypatch):
     monkeypatch.setattr(app, "send_task", down)
     job = me.job(me.post("/models/generate", {"concept_id": approved})["job_id"], "FAILED")
     assert "queue" in job["error"] and job["can_retry"] and jobs
+
+
+def test_edits_at_the_same_moment_are_all_kept(me):
+    """Two people, or one person clicking fast, must not overwrite each other."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    for d in me.upload(to_dxf(draw(by_name("l_shaped")))):
+        me.confirm(d)
+    building = me.reconstruct()
+    rooms = [r["room_id"] for f in me.get(f"/buildings/{building}")["uabm"]["floors"] for r in f["rooms"]]
+    names = {room: f"Room {i}" for i, room in enumerate(rooms)}
+    heights = me.get(f"/buildings/{building}/height-suggestions")
+    tasks = [
+        lambda r=r, n=n: me.post(
+            f"/buildings/{building}/edits", {"edits": [{"op": "LABEL_SPACE", "space_id": r, "label": n}]}
+        )
+        for r, n in names.items()
+    ]
+    tasks += [
+        lambda: me.call("PUT", f"/buildings/{building}/heights", json=heights),
+        lambda: me.call("PATCH", f"/orientation/{building}/confirm", json={"front_direction": 270}),
+        lambda: me.call("PUT", f"/buildings/{building}/site", json={"constraints": ["Keep the tree"]}),
+    ]
+    with ThreadPoolExecutor(len(tasks)) as pool:
+        list(pool.map(lambda t: t(), tasks))
+    u = me.get(f"/buildings/{building}")["uabm"]
+    assert {r["room_id"]: r["label"] for f in u["floors"] for r in f["rooms"]} == names
+    assert u["site"]["constraints"] == ["Keep the tree"]
+    assert u["orientation"]["front_direction"] is not None
+    assert u["vertical"]["plinth_height"]["value"] is not None

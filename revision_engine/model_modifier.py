@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ai_engine.agents.exterior_design.designer import design
+from ai_engine.agents.exterior_design.wording import intent
 from revision_engine import component_selector as select
 from revision_engine.vocabulary import DEFAULT_COLOR
 from shared.contracts.building import UABM
@@ -24,6 +25,7 @@ def apply(uabm: UABM, concept: ExteriorConcept, plan: RevisionPlan, new_id: str)
         out = _STEPS[change.operation](uabm, out, change)
     out.concept_id = new_id
     out.status = "PROPOSED"
+    out.design_intent = intent(out)
     known = {(a.assumption_id, a.statement) for a in concept.assumptions if a.approval_status is ApprovalStatus.APPROVED}
     for a in out.assumptions:
         # Approval carries over only for statements that are word for word the same.
@@ -121,6 +123,8 @@ def _roof_type(uabm: UABM, c: ExteriorConcept, change: RevisionChange) -> Exteri
             r.material_id = old[r.roof_id].material_id
             r.parapet_material_id = old[r.roof_id].parapet_material_id
     c.roofs = fresh.roofs
+    c.rationale = [r for r in c.rationale if not r.startswith("The roof over")]
+    c.rationale += [r for r in fresh.rationale if r.startswith("The roof over")]
     kinds = ", ".join(sorted({r.roof_type.value.lower() for r in c.roofs}))
     _restate(c, "A-ROOF", f"The drawings give no roof construction. The {kinds} roof shown is a proposal.",
              [r.roof_id for r in c.roofs], critical=True)  # fmt: skip

@@ -14,7 +14,7 @@ CONTRACT_VERSION = "2.0"
 class Contract(BaseModel):
     """Base for all contracts: unknown fields are errors, not silently dropped."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, json_schema_serialization_defaults_required=True)
 
 
 class Provenance(Contract):

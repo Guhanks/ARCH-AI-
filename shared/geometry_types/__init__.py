@@ -11,7 +11,7 @@ Point2 = Annotated[tuple[float, float], Field(description="X, Y in metres")]
 
 
 class Geo(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
 
 class Polygon2(Geo):

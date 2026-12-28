@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-desk: #eef1f3;
+  --color-sheet: #ffffff;
+  --color-line: #d5dce1;
+  --color-ink: #15222e;
+  --color-soft: #55646f;
+  --color-blue: #12507a;
+  --color-blue-dark: #0c3a5a;
+  --color-blue-wash: #e4eef5;
+  --color-good: #1f6e46;
+  --color-good-wash: #e3f1e9;
+  --color-warn: #8f5600;
+  --color-warn-wash: #fbf0db;
+  --color-bad: #a62b22;
+  --color-bad-wash: #fae7e4;
+}
+
+:root {
+  color-scheme: light;
+}
+body {
+  margin: 0;
+  background: var(--color-desk);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+button,
+select,
+label[for],
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+strong.num {
+  font-weight: 500;
+}
+/* Fine drawing-office grid behind every plan and sketch. */
+.sheet-grid {
+  background-color: #fff;
+  background-image:
+    linear-gradient(#eef2f5 1px, transparent 1px), linear-gradient(90deg, #eef2f5 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
