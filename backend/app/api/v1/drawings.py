@@ -124,7 +124,10 @@ def reconstruct_project(project_id: str, user: CurrentUser) -> S.JobOut:
                         Job.waiting_for == "drawing_review", Job.status == JobStatus.WAITING_FOR_USER)  # fmt: skip
         if paused is None:
             jobs.cancel_open(db, project_id, "building")
+        else:
+            jobs.answered(paused)
         job = paused or jobs.create(db, project_id=project_id, workflow="building", user_id=user.id)
+        db.flush()
         db.refresh(job)
         out = build.job(job)
     jobs.enqueue(out.job_id, {"retry": True} if paused else None)

@@ -88,6 +88,7 @@ def accept(revision_id: str, body: S.ApproveConcept, user: CurrentUser) -> S.Rev
         row, waiting = _ready(db, revision_id, user)
         concepts.approve(db, db.get(DesignConcept, row.result_version), user, body.accepted_assumptions, body.note)
         row.status = "ACCEPTED"
+        jobs.answered(waiting)
         db.flush()
         out = build.revision(db, row)
     jobs.enqueue(waiting.id, {"accepted": True})
@@ -100,6 +101,7 @@ def discard(revision_id: str, body: S.DecisionIn, user: CurrentUser) -> S.Revisi
         row, waiting = _ready(db, revision_id, user)
         concepts.reject(db, db.get(DesignConcept, row.result_version), user, body.note)
         row.status = "DISCARDED"
+        jobs.answered(waiting)
         db.flush()
         out = build.revision(db, row)
     jobs.enqueue(waiting.id, {"accepted": False})

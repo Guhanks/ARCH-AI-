@@ -125,6 +125,8 @@ def approve(building_id: str, body: S.DecisionIn, user: CurrentUser) -> S.Buildi
         version = row_for(db, BuildingVersion, building_id, user, EDITOR)
         versions.approve(db, version, user, body.note)
         waiting = jobs.waiting(db, version.id, "geometry_review")
+        if waiting:
+            jobs.answered(waiting)
         out = _detail(db, version)
     if waiting:
         jobs.enqueue(waiting.id, {"approved": True})

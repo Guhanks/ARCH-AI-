@@ -32,7 +32,7 @@ def stack(worker_id):
     os.environ["DATABASE_URL"] = url
     os.environ["S3_BUCKET"] = f"aiea-test-{worker_id}"
     os.environ["ALLOW_REGISTRATION"] = "true"
-    os.environ["REDIS_URL"] = re.sub(r"/\d+$", "/9", os.environ.get("REDIS_URL", "redis://redis:6379/0"))
+    os.environ["REDIS_URL"] = re.sub(r"/\d+$", f"/{8 + int(worker_id[2:] or 0) % 8 if worker_id != 'master' else 8}", os.environ.get("REDIS_URL", "redis://redis:6379/0"))
     from backend.app import database
     from backend.app.core.config import get_settings
 

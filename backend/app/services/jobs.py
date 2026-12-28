@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+from kombu.exceptions import OperationalError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.core.exceptions import Conflict
+from backend.app.core.logging import get_logger
 from backend.app.database import transaction
 from backend.app.models import Job, Revision
 from shared.contracts.common import AgentResult, Issue
 from shared.enums import JobStatus
 
+log = get_logger("jobs")
 OPEN = (JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.WAITING_FOR_USER)
 #: Stage names in order. They match the graph nodes in ``ai_engine/workflows``.
 STAGES = {
@@ -42,7 +45,16 @@ def enqueue(job_id: str, decision: dict | None = None) -> None:
     """Call only after the job row is committed, or the worker may not find it."""
     from workers.celery_app import app
 
-    app.send_task("workers.run_job", args=[job_id, decision], queue="default")
+    try:
+        app.send_task("workers.run_job", args=[job_id, decision], queue="default", retry=False)
+    except OperationalError:
+        log.error("queue unreachable", job_id=job_id)
+        close(job_id, JobStatus.FAILED, "The work queue could not be reached. Try again in a moment.")
+
+
+def answered(job: Job) -> None:
+    """A person decided. Until a worker continues, the job is queued and cannot be answered again."""
+    job.status, job.waiting_for, job.issues = JobStatus.QUEUED, None, []
 
 
 def cancel_open(db: Session, project_id: str, workflow: str) -> None:
