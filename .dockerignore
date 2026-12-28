@@ -6,3 +6,7 @@
 artifacts
 storage/data
 .env
+.env.prod
+backups
+frontend/test-results
+frontend/playwright-report

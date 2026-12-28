@@ -14,4 +14,4 @@ RUN python -c "import bpy; print('bpy', bpy.app.version_string)"
 RUN useradd --create-home --uid 1000 app
 COPY . .
 USER app
-CMD ["celery", "-A", "workers.celery_app", "worker", "-Q", "blender", "-c", "1", "-n", "blender@%h", "--loglevel=INFO"]
+CMD ["python", "-m", "scripts.run_blender_worker"]

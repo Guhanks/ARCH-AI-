@@ -145,7 +145,10 @@ def test_sabotaged_models_are_refused(name, case):
     assert gate(u, c, rebuild(model)).outcome is not GateOutcome.APPROVED
 
 
-def _edit_plan(u, how):
+EDITS = ["moved", "widened", "lowered", "taller", "thicker_slab"]
+
+
+def edit_plan(u, how):
     o = u.ordered_floors()[0].openings
     window = next(x for x in o if x.opening_type == "WINDOW")
     if how == "moved":
@@ -162,12 +165,12 @@ def _edit_plan(u, how):
         u.vertical.slab_thickness.value += 0.05
 
 
-@pytest.mark.parametrize("how", ["moved", "widened", "lowered", "taller", "thicker_slab"])
+@pytest.mark.parametrize("how", EDITS)
 @pytest.mark.parametrize("name", ["l_shaped", "u_shaped", "narrow_urban"])
 def test_model_built_from_a_changed_plan_is_rejected(name, how):
     """Everything agrees with itself, but not with the approved building."""
     original, altered = building(name), building(name)
-    _edit_plan(altered, how)
+    edit_plan(altered, how)
     model = build_model(altered, approved_concept(altered), "M-1")
     report = gate(original, approved_concept(original), write_glb(model))
     assert report.outcome is GateOutcome.REJECTED

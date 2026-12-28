@@ -1,0 +1,57 @@
+# ${...} is filled in from the environment when the container starts.
+# The address used for sign-in limits is the visitor's own, not that of a proxy in front of this one.
+# Only ${TRUSTED_PROXY} may say who the visitor is.
+set_real_ip_from ${TRUSTED_PROXY};
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+    client_max_body_size ${MAX_BODY_MB}m;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml model/gltf-binary;
+    gzip_min_length 1024;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+
+    # Asked again on every request, so a restarted API container is found at its new address.
+    resolver 127.0.0.11 valid=10s;
+    set $api http://api:8000;
+
+    location /api/ {
+        proxy_pass $api;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr; # replaces whatever the visitor sent
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_request_buffering off;
+    }
+
+    # Says only that the site is up. The detailed /health and /metrics stay inside the network.
+    location = /health/live {
+        proxy_pass $api;
+    }
+    location ~ ^/(health|metrics|docs|openapi.json) {
+        return 404;
+    }
+
+    # File names under /assets change with their content.
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+    }
+
+    # Pages of the app are made in the browser: every other path gets index.html.
+    location / {
+        try_files $uri /index.html;
+        expires -1;
+    }
+}

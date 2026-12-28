@@ -1,0 +1,18 @@
+# Shown on Prometheus' Alerts page. Connect an Alertmanager to have them sent somewhere.
+groups:
+  - name: aiea
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        annotations: { summary: "The API does not answer." }
+      - alert: ServerErrors
+        expr: sum(increase(aiea_requests_total{status=~"5.."}[10m])) > 5
+        annotations: { summary: "More than 5 server errors in 10 minutes." }
+      - alert: JobsWaiting
+        expr: sum(aiea_jobs{status="QUEUED"}) > 0 and sum(aiea_jobs{status="QUEUED"} offset 15m) > 0
+        for: 15m
+        annotations: { summary: "Jobs have been waiting for more than 15 minutes. A worker may be down." }
+      - alert: JobsFailing
+        expr: sum(aiea_jobs{status="FAILED"}) - sum(aiea_jobs{status="FAILED"} offset 1h) > 5
+        annotations: { summary: "More than 5 jobs failed in the last hour." }
