@@ -1,0 +1,22 @@
+[project]
+name = "ai-exterior-architect"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "backend/tests", "adaptability_engine/tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = [
+    "stack: needs the running Docker services (database, redis, storage)",
+    "blender: needs the Blender worker image",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+exclude = ["frontend", "geometry_engine/sketchup/extension"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008", "UP046", "UP047"]

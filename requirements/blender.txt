@@ -1,0 +1,10 @@
+# Blender worker (Python 3.13 only: bpy pins its interpreter version)
+bpy==5.2.6
+numpy
+pydantic==2.14.4
+pydantic-settings
+celery==5.7.0
+redis
+boto3==1.45.8
+structlog==26.1.0
+pillow==13.0.0

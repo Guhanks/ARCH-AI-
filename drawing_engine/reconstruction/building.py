@@ -1,0 +1,529 @@
+"""Reconstruct every floor of a drawing into the UABM."""
+
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+
+import numpy as np
+from shapely.geometry import LineString, MultiPoint, Point, Polygon
+from shapely.ops import polygonize, unary_union
+
+from drawing_engine.detection.layers import RoleMap, summarise_layers
+from drawing_engine.detection.text_rules import (
+    classify_title,
+    clean,
+    mark,
+    parse_length,
+    parse_schedule_row,
+)
+from drawing_engine.detection.views import in_view
+from drawing_engine.reconstruction.spaces import Label, derive_spaces
+from drawing_engine.reconstruction.symbols import ArcM, SegM, group_symbols
+from drawing_engine.reconstruction.walls import PRECISION, ArcWallM, WallM, WallResult, build_walls
+from shared.contracts.building import (
+    UABM,
+    Column,
+    FloorLevel,
+    FloorPlan,
+    Opening,
+    ProjectMetadata,
+    Stair,
+    VerticalInformation,
+    VoidSpace,
+    Wall,
+)
+from shared.contracts.common import Issue, Provenance, Quantity
+from shared.contracts.drawing import DrawingAnalysis, DrawingPrimitives, DrawingView
+from shared.enums import DrawingType, LayerRole, OpeningType, OriginType, ScaleStatus, Severity
+from shared.geometry_types import ArcGeometry, Transform2D
+from shared.plan_geometry import from_shapely, polygons, project, wall_line
+
+FLOOR_NAMES = {-1: "Basement", 0: "Ground floor", 1: "First floor", 2: "Second floor", 3: "Third floor"}
+
+
+class ReconstructionBlocked(ValueError):
+    """Required information is missing; ``issues`` says what to ask the user."""
+
+    def __init__(self, issues: list[Issue]) -> None:
+        super().__init__("; ".join(i.message for i in issues))
+        self.issues = issues
+
+
+def floor_id(index: int) -> str:
+    return "GROUND" if index == 0 else (f"BASEMENT-{-index}" if index < 0 else f"FLOOR-{index}")
+
+
+def reconstruct(
+    project_id: str,
+    project_name: str,
+    analysis: DrawingAnalysis,
+    prims: DrawingPrimitives,
+    roles: dict[str, LayerRole],
+    align: dict[str, tuple[float, float]] | None = None,
+) -> UABM:
+    """Build the UABM for all floor-plan views in ``analysis``.
+
+    ``analysis`` must already carry the confirmed scale and view assignments.
+    """
+    role_map = RoleMap.build(summarise_layers(prims), roles)
+    plans = [v for v in analysis.views if v.drawing_type is DrawingType.FLOOR_PLAN]
+    _require(analysis, plans, role_map)
+    scale = analysis.scale.metres_per_unit
+    by_floor: dict[int, list[DrawingView]] = defaultdict(list)
+    for v in plans:
+        by_floor[v.floor_index].append(v)
+
+    schedule, issues = _schedule(prims, scale)
+    issues += _outside_views(analysis, prims, role_map, 0.6 / scale)
+    floors: list[FloorPlan] = []
+    base_corners = base_strong = None
+    for index in sorted(by_floor, key=lambda i: (abs(i), i)):
+        views = by_floor[index]
+        bounds = _union_bounds(views)
+        view = views[0].model_copy(update={"bounds": bounds})
+        origin = (bounds[0], bounds[1])
+        if align and views[0].view_id in align:
+            origin = align[views[0].view_id]
+        floor, found = _floor(index, view, prims, role_map, Transform2D(
+            scale=scale, origin=origin, source_unit=prims.unit_name or "unit"
+        ), analysis.drawing_id, schedule)  # fmt: skip
+        corners, strong = _anchor_points(floor)
+        if base_corners is None:
+            base_corners, base_strong = corners, strong
+        elif not (align and views[0].view_id in align):
+            shift, support = _best_shift(base_corners, corners)
+            if support >= 3:
+                # Rebuild from source with the new origin; never transform twice.
+                t = floor.transform
+                moved = Transform2D(
+                    scale=scale,
+                    origin=(t.origin[0] - shift[0] / scale, t.origin[1] - shift[1] / scale),
+                    source_unit=t.source_unit,
+                )
+                floor, found = _floor(index, view, prims, role_map, moved, analysis.drawing_id, schedule)
+                # Matching outlines alone prove little: two equal rectangles always match.
+                # A stair or column in the same place is real evidence.
+                fixed = _matches(base_strong, [(x + shift[0], y + shift[1]) for x, y in strong]) >= 3
+                found.append(
+                    Issue(
+                        code="FLOOR_ALIGNMENT_DERIVED" if fixed else "FLOOR_ALIGNMENT_UNCONFIRMED",
+                        severity=Severity.INFO if fixed else Severity.WARNING,
+                        message=f"{floor.name} was lined up with the floor below using "
+                        + (
+                            "matching stairs or columns."
+                            if fixed
+                            else f"{support} matching corners only. Confirm it, or pick a reference point on both plans."
+                        ),
+                        needs_user=not fixed,
+                    )
+                )
+            else:
+                found.append(
+                    Issue(
+                        code="FLOOR_ALIGNMENT_UNKNOWN",
+                        severity=Severity.ERROR,
+                        message=f"{floor.name} could not be lined up with the floor below. "
+                        "Pick the same reference point on both plans.",
+                        needs_user=True,
+                    )
+                )
+        floors.append(floor)
+        issues += found
+
+    floors.sort(key=lambda f: f.level_index)
+    uabm = UABM(
+        metadata=ProjectMetadata(
+            project_id=project_id,
+            name=project_name,
+            source_units=prims.unit_name,
+            source_kind=prims.source_kind,
+            source_file_ids=[analysis.drawing_id],
+        ),
+        scale_status=analysis.scale.status,
+        floors=floors,
+        vertical=VerticalInformation(levels=[FloorLevel(floor_id=f.floor_id) for f in floors]),
+        issues=issues,
+    )
+    uabm.building.storeys = len(floors)
+    return uabm
+
+
+def _require(analysis: DrawingAnalysis, plans: list[DrawingView], roles: RoleMap) -> None:
+    missing = []
+    if analysis.scale.metres_per_unit is None or analysis.scale.status is not ScaleStatus.CONFIRMED:
+        missing.append(("SCALE_UNCONFIRMED", "Confirm the drawing scale before reconstruction."))
+    if not roles.has(LayerRole.WALL):
+        missing.append(("WALL_LAYER_UNKNOWN", "Choose which layer contains the walls."))
+    if not plans:
+        missing.append(("NO_FLOOR_PLAN", "Mark at least one part of the drawing as a floor plan."))
+    if any(v.floor_index is None for v in plans):
+        missing.append(("FLOOR_UNKNOWN", "Say which floor each plan shows."))
+    if missing:
+        raise ReconstructionBlocked(
+            [Issue(code=c, severity=Severity.ERROR, message=m, needs_user=True) for c, m in missing]
+        )
+
+
+def _outside_views(analysis, prims, roles: RoleMap, margin: float) -> list[Issue]:
+    """Wall lines that belong to no detected plan are reported, never dropped silently."""
+    lost = [
+        ln.id
+        for ln in prims.lines
+        if roles.of(ln.layer, ln.block) is LayerRole.WALL
+        and not any(
+            in_view(v, ((ln.p0[0] + ln.p1[0]) / 2, (ln.p0[1] + ln.p1[1]) / 2), margin) for v in analysis.views
+        )
+    ]
+    if not lost:
+        return []
+    return [
+        Issue(
+            code="WALLS_OUTSIDE_PLANS",
+            severity=Severity.WARNING,
+            message=f"{len(lost)} wall line(s) lie outside every detected plan and were not used.",
+            element_ids=lost[:50],
+            needs_user=True,
+        )
+    ]
+
+
+def _union_bounds(views: list[DrawingView]):
+    bs = [v.bounds for v in views]
+    return min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)
+
+
+# -- one floor --------------------------------------------------------------
+def _floor(
+    index: int,
+    view: DrawingView,
+    prims: DrawingPrimitives,
+    roles: RoleMap,
+    tf: Transform2D,
+    drawing_id: str,
+    schedule: dict[str, tuple[float, float, float | None]],
+) -> tuple[FloorPlan, list[Issue]]:
+    margin = 0.6 / tf.scale
+    prec = PRECISION[prims.source_kind]
+    segs: dict[LayerRole, list[SegM]] = defaultdict(list)
+    arcs: dict[LayerRole, list[ArcM]] = defaultdict(list)
+    arc_inserts: dict[LayerRole, list[str | None]] = defaultdict(list)
+    for ln in prims.lines:
+        mid = ((ln.p0[0] + ln.p1[0]) / 2, (ln.p0[1] + ln.p1[1]) / 2)
+        if in_view(view, mid, margin):
+            segs[roles.of(ln.layer, ln.block)].append(
+                SegM(np.array(tf.apply(ln.p0)), np.array(tf.apply(ln.p1)), ln.id, ln.insert_id)
+            )
+    for a in prims.arcs:
+        if in_view(view, a.center, margin):
+            role = roles.of(a.layer, a.block)
+            arcs[role].append(
+                ArcM(np.array(tf.apply(a.center)), a.radius * tf.scale, a.start_angle, a.end_angle, a.id)
+            )
+            arc_inserts[role].append(a.insert_id)
+
+    symbols = group_symbols(OpeningType.DOOR, segs[LayerRole.DOOR], arcs[LayerRole.DOOR], arc_inserts[LayerRole.DOOR])
+    symbols += group_symbols(
+        OpeningType.WINDOW, segs[LayerRole.WINDOW], arcs[LayerRole.WINDOW], arc_inserts[LayerRole.WINDOW]
+    )
+    columns = _columns(prims, roles, segs[LayerRole.COLUMN], arcs[LayerRole.COLUMN], view, margin, tf)
+    result = build_walls(segs[LayerRole.WALL], arcs[LayerRole.WALL], symbols, columns, prec)
+
+    tag = "G" if index == 0 else (f"B{-index}" if index < 0 else str(index))
+    fid = floor_id(index)
+    floor = FloorPlan(
+        floor_id=fid,
+        name=FLOOR_NAMES.get(index, f"Floor {index}"),
+        level_index=index,
+        source_drawing_id=drawing_id,
+        source_view_id=view.view_id,
+        transform=tf,
+    )
+    _add_walls(floor, result, tag, drawing_id)
+    floor.columns = [
+        Column(
+            column_id=f"C-{tag}-{i:02d}", floor_id=fid, boundary=from_shapely(p),
+            provenance=Provenance(origin_type=OriginType.CONFIRMED, source_drawing_id=drawing_id, confidence=0.9),
+        )
+        for i, p in enumerate(columns, 1)
+    ]  # fmt: skip
+    floor.stairs = _stairs(segs[LayerRole.STAIR], fid, tag, drawing_id)
+    floor.voids = _drawn_voids(segs[LayerRole.VOID], fid, tag, drawing_id)
+
+    texts = [
+        Label(t.text, tf.apply(t.position), t.id)
+        for t in prims.texts
+        if in_view(view, t.position, margin * 3) and roles.of(t.layer, t.block) is not LayerRole.IGNORE
+    ]
+    issues = _tag_openings(floor, texts, schedule)
+    labels = [
+        t for t in texts
+        if not classify_title(t.text) and not mark(t.text) and not parse_length(t.text)
+        and any(c.isalpha() for c in t.text)
+    ]  # fmt: skip
+    issues += derive_spaces(floor, labels)
+    issues += _detection_issues(result, floor)
+    return floor, issues
+
+
+def _add_walls(floor: FloorPlan, result: WallResult, tag: str, drawing_id: str) -> None:
+    items: list[WallM | ArcWallM] = [*result.walls, *result.arcs]
+
+    def key(w):
+        if isinstance(w, WallM):
+            x, y = w.at((w.s0 + w.s1) / 2)
+        else:
+            x, y = w.center
+        return round(-y, 2), round(x, 2)
+
+    count = Counter()
+    for i, w in enumerate(sorted(items, key=key), 1):
+        wid = f"W-{tag}-{i:03d}"
+        prov = Provenance(
+            origin_type=OriginType.CONFIRMED,
+            source_drawing_id=drawing_id,
+            source_element_ids=w.ids[:40],
+            confidence=w.confidence,
+            note=getattr(w, "note", None),
+        )
+        if isinstance(w, WallM):
+            wall = Wall(
+                wall_id=wid, floor_id=floor.floor_id, start_point=_r(w.at(w.s0)), end_point=_r(w.at(w.s1)),
+                thickness=round(w.thickness, 4), provenance=prov,
+            )  # fmt: skip
+        else:
+            arc = ArcGeometry(
+                center=_r(w.center), radius=float(w.radius), start_angle=w.a0, end_angle=w.a1
+            )
+            pts = arc.points()
+            wall = Wall(
+                wall_id=wid, floor_id=floor.floor_id, start_point=_r(pts[0]), end_point=_r(pts[-1]), arc=arc,
+                thickness=round(w.thickness, 4), provenance=prov,
+            )  # fmt: skip
+        floor.walls.append(wall)
+        for o in sorted(w.openings, key=lambda o: o.s0):
+            if isinstance(w, WallM):
+                centre, width = w.at((o.s0 + o.s1) / 2), o.s1 - o.s0
+            else:
+                mid = math.radians(w.a0 + (o.s0 + o.s1) / 2)
+                centre = (w.center[0] + w.radius * math.cos(mid), w.center[1] + w.radius * math.sin(mid))
+                width = math.radians(o.s1 - o.s0) * w.radius
+            count[o.kind] += 1
+            floor.openings.append(
+                Opening(
+                    opening_id=f"{o.kind.value[0]}-{tag}-{count[o.kind]:03d}",
+                    wall_id=wid,
+                    opening_type=o.kind,
+                    center=_r(centre),
+                    width=round(float(width), 4),
+                    provenance=Provenance(
+                        origin_type=OriginType.CONFIRMED,
+                        source_drawing_id=drawing_id,
+                        source_element_ids=o.ids[:40],
+                        confidence=o.confidence,
+                        note=o.note,
+                    ),
+                )
+            )
+
+
+def _r(p) -> tuple[float, float]:
+    return round(float(p[0]), 5), round(float(p[1]), 5)
+
+
+def _columns(prims, roles, segs, arcs, view, margin, tf) -> list[Polygon]:
+    shapes = [
+        Polygon([tf.apply(p) for p in h.boundary]).buffer(0)
+        for h in prims.hatches
+        if roles.of(h.layer) is LayerRole.COLUMN and in_view(view, h.boundary[0], margin)
+    ]
+    if segs:
+        merged = unary_union([LineString([s.p0, s.p1]) for s in segs])
+        shapes += list(polygonize(merged))
+    shapes += [Point(a.center).buffer(a.radius, quad_segs=16) for a in arcs if a.sweep > 359]
+    merged = polygons(unary_union([s.buffer(0.001) for s in shapes])) if shapes else []
+    return [p.buffer(-0.001).simplify(0.002) for p in merged if 0.01 <= p.area <= 6]
+
+
+def _stairs(segs: list[SegM], fid: str, tag: str, drawing_id: str) -> list[Stair]:
+    if not segs:
+        return []
+    blob = unary_union([LineString([s.p0, s.p1]).buffer(0.2) for s in segs])
+    out = []
+    for i, area in enumerate(polygons(blob), 1):
+        inside = [s for s in segs if area.contains(Point((s.p0 + s.p1) / 2))]
+        hull = MultiPoint([tuple(p) for s in inside for p in (s.p0, s.p1)]).convex_hull
+        if not isinstance(hull, Polygon) or hull.area < 1:
+            continue
+        lengths = Counter(round(s.length, 1) for s in inside)
+        out.append(
+            Stair(
+                stair_id=f"S-{tag}-{i:02d}", floor_id=fid, boundary=from_shapely(hull),
+                tread_count=lengths.most_common(1)[0][1] if lengths else None,
+                provenance=Provenance(origin_type=OriginType.CONFIRMED, source_drawing_id=drawing_id, confidence=0.7),
+            )
+        )  # fmt: skip
+    return out
+
+
+def _drawn_voids(segs: list[SegM], fid: str, tag: str, drawing_id: str) -> list[VoidSpace]:
+    shapes = polygonize(unary_union([LineString([s.p0, s.p1]) for s in segs])) if segs else []
+    return [
+        VoidSpace(
+            void_id=f"V-{tag}-D{i}", floor_id=fid, boundary=from_shapely(p),
+            provenance=Provenance(origin_type=OriginType.CONFIRMED, source_drawing_id=drawing_id,
+                                  source_element_ids=[s.id for s in segs][:20]),
+        )
+        for i, p in enumerate(shapes, 1) if p.area > 0.4
+    ]  # fmt: skip
+
+
+def _detection_issues(result: WallResult, floor: FloorPlan) -> list[Issue]:
+    issues = []
+    if result.unhosted:
+        issues.append(
+            Issue(
+                code="SYMBOL_WITHOUT_WALL",
+                severity=Severity.WARNING,
+                message=f"{floor.name}: {len(result.unhosted)} door or window symbol(s) could not be placed on a wall.",
+                element_ids=[i for s in result.unhosted for i in s.ids[:1]],
+                needs_user=True,
+            )
+        )
+    unsure = [o.opening_id for o in floor.openings if (o.provenance.confidence or 0) < 0.6]
+    if unsure:
+        issues.append(
+            Issue(
+                code="UNMARKED_OPENING",
+                severity=Severity.WARNING,
+                message=f"{floor.name}: {len(unsure)} wall gap(s) have no door or window symbol. "
+                "Check whether they are real openings.",
+                element_ids=unsure,
+                needs_user=True,
+            )
+        )
+    if result.duplicates:
+        issues.append(
+            Issue(
+                code="DUPLICATE_LINES",
+                severity=Severity.INFO,
+                message=f"{floor.name}: {result.duplicates} duplicate wall line(s) were ignored.",
+            )
+        )
+    return issues
+
+
+# -- schedule and tags ------------------------------------------------------
+def _schedule(prims: DrawingPrimitives, scale: float):
+    """Read door/window sizes from text rows. Conflicting rows are reported, not merged."""
+    rows: dict[str, tuple[float, float, float | None]] = {}
+    issues = []
+    lines: dict[int, list] = defaultdict(list)
+    for t in prims.texts:
+        lines[round(t.position[1] / max(t.height * 0.8, 1e-9))].append(t)
+    texts = [clean(t.text) for t in prims.texts]
+    for row in lines.values():
+        texts.append(" ".join(clean(t.text) for t in sorted(row, key=lambda t: t.position[0])))
+    clash = set()
+    for text in texts:
+        found = parse_schedule_row(text)
+        if not found:
+            continue
+        tag, w, h, sill = found
+        if tag in rows and (abs(rows[tag][0] - w) > 0.005 or abs(rows[tag][1] - h) > 0.005):
+            clash.add(tag)
+        elif tag not in rows or rows[tag][2] is None:
+            rows[tag] = (w, h, sill)
+    for tag in sorted(clash):
+        rows.pop(tag, None)
+        issues.append(
+            Issue(
+                code="INCONSISTENT_SCHEDULE",
+                severity=Severity.ERROR,
+                message=f"The schedule lists more than one size for {tag}. Confirm the correct size.",
+                needs_user=True,
+            )
+        )
+    return rows, issues
+
+
+def _tag_openings(floor: FloorPlan, texts: list[Label], schedule) -> list[Issue]:
+    issues = []
+    walls = {w.wall_id: w for w in floor.walls}
+    marks = [(mark(t.text), t.position) for t in texts if mark(t.text)]
+    for tag, pos in marks:
+        kinds = {"D": (OpeningType.DOOR,), "W": (OpeningType.WINDOW,), "V": (OpeningType.WINDOW, OpeningType.VENTILATOR)}[tag[0]]
+        near = [o for o in floor.openings if o.opening_type in kinds and o.tag is None]
+        best = min(near, key=lambda o: math.dist(o.center, pos), default=None)
+        if best is None or math.dist(best.center, pos) > max(1.2, best.width):
+            continue
+        best.tag = tag
+        if tag[0] == "V":
+            best.opening_type = OpeningType.VENTILATOR
+        if tag not in schedule:
+            continue
+        width, height, sill = schedule[tag]
+        if abs(width - best.width) > 0.05:
+            issues.append(
+                Issue(
+                    code="INCONSISTENT_SCHEDULE",
+                    severity=Severity.ERROR,
+                    message=f"{tag} is {width * 1000:.0f} mm wide in the schedule but "
+                    f"{best.width * 1000:.0f} mm on the plan.",
+                    element_ids=[best.opening_id],
+                    needs_user=True,
+                )
+            )
+            continue
+        if sill is not None:
+            best.sill_height = Quantity.confirmed(sill, f"schedule {tag}")
+            best.head_height = Quantity.confirmed(round(sill + height, 4), f"schedule {tag}")
+        assert best.wall_id in walls
+    return issues
+
+
+# -- floor alignment --------------------------------------------------------
+def _anchor_points(floor: FloorPlan) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+    """All corners, and the subset belonging to stairs and columns."""
+    strong = [p for s in floor.stairs for p in s.boundary.exterior]
+    strong += [p for c in floor.columns for p in c.boundary.exterior]
+    outline = [p for poly in floor.footprint for ring in (poly.exterior, *poly.holes) for p in ring]
+    return outline + strong, strong
+
+
+def _matches(base, other, tol: float = 0.02) -> int:
+    if len(base) == 0 or len(other) == 0:
+        return 0
+    d = np.hypot(*(np.asarray(other)[:, None] - np.asarray(base)[None]).transpose(2, 0, 1))
+    return int((d.min(axis=1) <= tol).sum())
+
+
+def _best_shift(base, other, tol: float = 0.02) -> tuple[tuple[float, float], int]:
+    """Translation that lines up the most corners. Ambiguous ties count as no match."""
+    if not base or not other:
+        return (0.0, 0.0), 0
+    b, o = np.asarray(base), np.asarray(other)
+    diff = (b[:, None, :] - o[None, :, :]).reshape(-1, 2)
+    keys = np.round(diff / tol).astype(int)
+    votes = Counter(map(tuple, keys))
+    scored = []
+    for k, _ in votes.most_common(12):
+        near = diff[np.abs(keys - k).max(axis=1) <= 1]
+        shift = np.median(near, axis=0)
+        moved = o + shift
+        hits = _matches(b, moved, tol)
+        scored.append((hits, tuple(float(v) for v in shift)))
+    scored.sort(key=lambda s: -s[0])
+    best = scored[0]
+    rivals = [s for s in scored[1:] if s[0] == best[0] and math.dist(s[1], best[1]) > 0.1]
+    if rivals:
+        return best[1], 0
+    return best[1], best[0]
+
+
+def opening_offset(wall: Wall, opening: Opening) -> float:
+    return project(wall.centreline(), opening.center)
+
+
+def host_length(wall: Wall) -> float:
+    return wall_line(wall).length
