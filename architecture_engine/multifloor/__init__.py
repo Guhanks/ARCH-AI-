@@ -48,6 +48,12 @@ def coordinate(uabm: UABM) -> list[Issue]:
     return issues
 
 
+def stands_beside(upper, lower) -> bool:
+    """True for split-level floors: next to each other, at most sharing a wall."""
+    above, below = union_of(upper.footprint), union_of(lower.footprint)
+    return above.intersection(below).area < 0.05 * min(above.area, below.area)
+
+
 def _depth(geom) -> float:
     """Half-width of the widest overhang, found by shrinking until nothing is left."""
     lo, hi = 0.0, 20.0
@@ -93,7 +99,7 @@ def check_levels(uabm: UABM) -> list[Issue]:
         if not (a and b and a.elevation.usable and b.elevation.usable):
             continue
         rise = b.elevation.value - a.elevation.value
-        beside = union_of(upper.footprint).intersection(union_of(lower.footprint)).area < 0.05
+        beside = stands_beside(upper, lower)
         if rise <= 0 and not beside:
             issues.append(
                 _issue("LEVELS_REVERSED", Severity.ERROR, f"{upper.name} is not above {lower.name}.", ask=True)
