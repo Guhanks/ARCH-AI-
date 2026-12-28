@@ -31,6 +31,9 @@ def check_concept(ctx: Context) -> CheckResult:
         if t.material_id not in materials:
             out.append(fail("MATERIAL_UNKNOWN", f"{t.facade_id} uses a material that is not defined.", [t.facade_id]))
         treated |= set(t.wall_ids)
+    for floor_id, material in ctx.concept.floor_finishes.items():
+        if material not in materials:
+            out.append(fail("MATERIAL_UNKNOWN", f"{floor_id} uses a material that is not defined.", [floor_id]))
     outer = [w for f in ctx.uabm.floors for w in f.walls if w.wall_type is WallType.EXTERNAL]
     hosted = {w for f in facades.values() for w in f.wall_ids}
     for w in outer:

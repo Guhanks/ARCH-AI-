@@ -132,6 +132,9 @@ class ExteriorConcept(Contract):
     massing: list[MassingElement] = Field(default_factory=list)
     opening_mappings: list[OpeningMapping] = Field(default_factory=list)
     facade_treatments: list[FacadeTreatment] = Field(default_factory=list)
+    floor_finishes: dict[str, str] = Field(
+        default_factory=dict, description="floor_id -> material of slab edges and columns"
+    )
     components: list[FacadeComponent] = Field(default_factory=list)
     roofs: list[RoofSpec] = Field(default_factory=list)
     slab_thickness: float | None = None

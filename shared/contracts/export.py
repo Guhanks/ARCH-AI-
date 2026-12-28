@@ -7,8 +7,8 @@ from typing import Any, Literal
 from pydantic import Field
 
 from shared.contracts.common import Contract
-from shared.contracts.concept import MaterialSpec
-from shared.enums import DesignStyle, RenderQuality, RoofType
+from shared.contracts.concept import MaterialSpec, TextureKind
+from shared.enums import ComponentType, DesignStyle, FacadeSide, RenderQuality, RoofType
 
 ViewName = Literal[
     "front", "rear", "left", "right", "perspective_front", "perspective_rear", "aerial"
@@ -96,13 +96,15 @@ class RevisionChange(Contract):
     """One structured edit. A sentence from the user is parsed into a list of these."""
 
     operation: RevisionOperation
-    facade_side: str | None = None
+    facade_side: FacadeSide | None = None
     facade_id: str | None = None
-    component_type: str | None = None
+    compass: str | None = None
+    floor_id: str | None = None
+    component_type: ComponentType | None = None
     component_ids: list[str] = Field(default_factory=list)
     material_id: str | None = None
     color: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
-    texture: str | None = None
+    texture: TextureKind | None = None
     value: float | None = None
     roof_type: RoofType | None = None
     style: DesignStyle | None = None
@@ -119,6 +121,7 @@ class RevisionPlan(Contract):
 
 
 class RevisionImpact(Contract):
+    selected: list[str] = Field(default_factory=list, description="Components the request was meant to touch")
     changed: list[str] = Field(default_factory=list)
     added: list[str] = Field(default_factory=list)
     removed: list[str] = Field(default_factory=list)

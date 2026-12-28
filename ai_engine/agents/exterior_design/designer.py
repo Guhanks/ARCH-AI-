@@ -104,6 +104,7 @@ class _Designer:
         ]  # fmt: skip
         c.slab_thickness = self.u.vertical.slab_thickness.value
         c.plinth_height = self.u.vertical.plinth_height.value
+        c.floor_finishes = {f.floor_id: self._wall_material(f) for f in self.u.floors}
         self._massing()
         self._opening_mappings()
         self._roofs()

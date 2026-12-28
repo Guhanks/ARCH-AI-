@@ -50,6 +50,7 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
     treatment = {w: t.material_id for t in reversed(concept.facade_treatments) for w in t.wall_ids}
     on_floor = {f.facade_id: f.floor_id for f in uabm.facades}
     finish = {on_floor[t.facade_id]: t.material_id for t in reversed(concept.facade_treatments)}
+    finish.update(concept.floor_finishes)
     mapping = {m.source_opening_id: m for m in concept.opening_mappings}
     floors = uabm.ordered_floors()
 

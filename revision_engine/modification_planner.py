@@ -1,0 +1,55 @@
+"""Order and check structured edits before they are applied."""
+
+from __future__ import annotations
+
+from revision_engine import component_selector as select
+from shared.contracts.building import UABM
+from shared.contracts.concept import ExteriorConcept
+from shared.contracts.export import RevisionChange, RevisionPlan
+
+#: A new style replaces everything, so finer edits must follow it.
+_ORDER = (
+    "SET_STYLE", "SET_ROOF_TYPE", "REMOVE_COMPONENTS", "ADD_SUNSHADES", "SET_PROJECTION", "SET_PARAPET_HEIGHT",
+    "SET_FACADE_MATERIAL", "SET_MATERIAL_COLOR",
+)  # fmt: skip
+
+
+def order(plan: RevisionPlan) -> RevisionPlan:
+    out = plan.model_copy(deep=True)
+    out.changes.sort(key=lambda c: _ORDER.index(c.operation))
+    return out
+
+
+def describe(change: RevisionChange, uabm: UABM, concept: ExteriorConcept) -> str:
+    """One line in plain words, shown before the user commits to the change."""
+    where = ""
+    if change.facade_side:
+        where = f" on the {change.facade_side.value.lower()}"
+    elif change.compass:
+        where = f" facing {change.compass}"
+    elif change.facade_id:
+        where = f" on {change.facade_id}"
+    if change.floor_id:
+        where += f", {uabm.floor(change.floor_id).name.lower()}"
+    part = (change.component_type.value.replace("_", " ").lower() + "s") if change.component_type else "parts"
+    look = " ".join(filter(None, [(change.texture or "").lower(), change.color or ""])).strip()
+    match change.operation:
+        case "SET_FACADE_MATERIAL":
+            count = len(select.facades(change, uabm))
+            return f"Finish {count} facade{'s' if count != 1 else ''}{where} in {look or change.material_id}."
+        case "SET_MATERIAL_COLOR":
+            m = concept.material(change.material_id or "")
+            return f"Change {m.name if m else change.material_id} to {look}."
+        case "SET_PARAPET_HEIGHT":
+            return "Remove the parapet." if not change.value else f"Set the parapet to {change.value:.2f} m{where}."
+        case "SET_ROOF_TYPE":
+            return f"Change the roof to {change.roof_type.value.lower() if change.roof_type else '?'}."
+        case "REMOVE_COMPONENTS":
+            return f"Remove {len(select.components(change, uabm, concept))} {part}{where}."
+        case "ADD_SUNSHADES":
+            return f"Add sunshades to windows without one{where}."
+        case "SET_PROJECTION":
+            return f"Set {part}{where} to project {change.value or 0:.2f} m."
+        case "SET_STYLE":
+            return f"Redesign the exterior in a {change.style.value.lower() if change.style else '?'} style."
+    return change.operation
