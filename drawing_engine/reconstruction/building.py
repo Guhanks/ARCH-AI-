@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 
 import numpy as np
 from shapely.geometry import LineString, MultiPoint, Point, Polygon
@@ -21,6 +22,7 @@ from drawing_engine.detection.views import in_view
 from drawing_engine.reconstruction.spaces import Label, derive_spaces
 from drawing_engine.reconstruction.symbols import ArcM, SegM, group_symbols
 from drawing_engine.reconstruction.walls import PRECISION, ArcWallM, WallM, WallResult, build_walls
+from shared.constants import SOURCE_TOLERANCE_FACTOR
 from shared.contracts.building import (
     UABM,
     Column,
@@ -54,6 +56,16 @@ def floor_id(index: int) -> str:
     return "GROUND" if index == 0 else (f"BASEMENT-{-index}" if index < 0 else f"FLOOR-{index}")
 
 
+@dataclass
+class Sheet:
+    """One confirmed drawing: its linework, the reviewed analysis and the user's choices."""
+
+    analysis: DrawingAnalysis
+    prims: DrawingPrimitives
+    roles: dict[str, LayerRole] = field(default_factory=dict)
+    align: dict[str, tuple[float, float]] = field(default_factory=dict)
+
+
 def reconstruct(
     project_id: str,
     project_name: str,
@@ -62,36 +74,54 @@ def reconstruct(
     roles: dict[str, LayerRole],
     align: dict[str, tuple[float, float]] | None = None,
 ) -> UABM:
-    """Build the UABM for all floor-plan views in ``analysis``.
+    """Build the UABM from a single drawing file."""
+    return reconstruct_sheets(project_id, project_name, [Sheet(analysis, prims, roles, align or {})])
 
-    ``analysis`` must already carry the confirmed scale and view assignments.
+
+def reconstruct_sheets(project_id: str, project_name: str, sheets: list[Sheet]) -> UABM:
+    """Build the UABM for all floor-plan views on all sheets.
+
+    Every analysis must already carry the confirmed scale and view assignments.
+    Sheets without a floor plan still contribute their door and window schedules.
     """
-    role_map = RoleMap.build(summarise_layers(prims), roles)
-    plans = [v for v in analysis.views if v.drawing_type is DrawingType.FLOOR_PLAN]
-    _require(analysis, plans, role_map)
-    scale = analysis.scale.metres_per_unit
-    by_floor: dict[int, list[DrawingView]] = defaultdict(list)
-    for v in plans:
-        by_floor[v.floor_index].append(v)
+    maps = [RoleMap.build(summarise_layers(s.prims), s.roles) for s in sheets]
+    by_floor: dict[int, tuple[int, list[DrawingView]]] = {}
+    issues: list[Issue] = []
+    any_plan = any(v.drawing_type is DrawingType.FLOOR_PLAN for s in sheets for v in s.analysis.views)
+    for i, (sheet, role_map) in enumerate(zip(sheets, maps, strict=True)):
+        plans = [v for v in sheet.analysis.views if v.drawing_type is DrawingType.FLOOR_PLAN]
+        if not plans and any_plan:
+            continue
+        _require(sheet.analysis, plans, role_map)
+        issues += _outside_views(sheet.analysis, sheet.prims, role_map, 0.6 / sheet.analysis.scale.metres_per_unit)
+        for v in plans:
+            owner, views = by_floor.setdefault(v.floor_index, (i, []))
+            if owner != i:
+                name = FLOOR_NAMES.get(v.floor_index, f"Floor {v.floor_index}")
+                raise ReconstructionBlocked(
+                    [Issue(code="DUPLICATE_FLOOR", severity=Severity.ERROR, needs_user=True,
+                           message=f"{name} is on two drawings. Correct the floor numbers or remove one drawing.")]
+                )  # fmt: skip
+            views.append(v)
 
-    schedule, issues = _schedule(prims, scale)
-    issues += _outside_views(analysis, prims, role_map, 0.6 / scale)
+    schedule, found = _schedule([s.prims for s in sheets])
+    issues += found
     floors: list[FloorPlan] = []
     base_corners = base_strong = None
     for index in sorted(by_floor, key=lambda i: (abs(i), i)):
-        views = by_floor[index]
+        owner, views = by_floor[index]
+        sheet, role_map = sheets[owner], maps[owner]
+        prims, align, drawing_id = sheet.prims, sheet.align, sheet.analysis.drawing_id
+        scale = sheet.analysis.scale.metres_per_unit
         bounds = _union_bounds(views)
         view = views[0].model_copy(update={"bounds": bounds})
-        origin = (bounds[0], bounds[1])
-        if align and views[0].view_id in align:
-            origin = align[views[0].view_id]
-        floor, found = _floor(index, view, prims, role_map, Transform2D(
-            scale=scale, origin=origin, source_unit=prims.unit_name or "unit"
-        ), analysis.drawing_id, schedule)  # fmt: skip
+        chosen = align.get(views[0].view_id)
+        tf = Transform2D(scale=scale, origin=chosen or bounds[:2], source_unit=prims.unit_name or "unit")
+        floor, found = _floor(index, view, prims, role_map, tf, drawing_id, schedule)
         corners, strong = _anchor_points(floor)
         if base_corners is None:
             base_corners, base_strong = corners, strong
-        elif not (align and views[0].view_id in align):
+        elif not chosen:
             shift, support = _best_shift(base_corners, corners)
             if support >= 3:
                 # Rebuild from source with the new origin; never transform twice.
@@ -101,20 +131,20 @@ def reconstruct(
                     origin=(t.origin[0] - shift[0] / scale, t.origin[1] - shift[1] / scale),
                     source_unit=t.source_unit,
                 )
-                floor, found = _floor(index, view, prims, role_map, moved, analysis.drawing_id, schedule)
+                floor, found = _floor(index, view, prims, role_map, moved, drawing_id, schedule)
                 # Matching outlines alone prove little: two equal rectangles always match.
                 # A stair or column in the same place is real evidence.
                 fixed = _matches(base_strong, [(x + shift[0], y + shift[1]) for x, y in strong]) >= 3
+                how = (
+                    "matching stairs or columns." if fixed
+                    else f"{support} matching corners only. Confirm it, or pick a reference point on both plans."
+                )  # fmt: skip
                 found.append(
                     Issue(
                         code="FLOOR_ALIGNMENT_DERIVED" if fixed else "FLOOR_ALIGNMENT_UNCONFIRMED",
                         severity=Severity.INFO if fixed else Severity.WARNING,
-                        message=f"{floor.name} was lined up with the floor below using "
-                        + (
-                            "matching stairs or columns."
-                            if fixed
-                            else f"{support} matching corners only. Confirm it, or pick a reference point on both plans."
-                        ),
+                        message=f"{floor.name} was lined up with the floor below using {how}",
+                        element_ids=[floor.floor_id],
                         needs_user=not fixed,
                     )
                 )
@@ -125,6 +155,7 @@ def reconstruct(
                         severity=Severity.ERROR,
                         message=f"{floor.name} could not be lined up with the floor below. "
                         "Pick the same reference point on both plans.",
+                        element_ids=[floor.floor_id],
                         needs_user=True,
                     )
                 )
@@ -132,20 +163,22 @@ def reconstruct(
         issues += found
 
     floors.sort(key=lambda f: f.level_index)
+    kind = max((s.prims.source_kind for s in sheets), key=lambda k: SOURCE_TOLERANCE_FACTOR[k])
+    units = {s.prims.unit_name for s in sheets if s.prims.unit_name}
     uabm = UABM(
         metadata=ProjectMetadata(
             project_id=project_id,
             name=project_name,
-            source_units=prims.unit_name,
-            source_kind=prims.source_kind,
-            source_file_ids=[analysis.drawing_id],
+            source_units=", ".join(sorted(units)) or None,
+            source_kind=kind,
+            source_file_ids=[s.analysis.drawing_id for s in sheets],
         ),
-        scale_status=analysis.scale.status,
+        scale_status=ScaleStatus.CONFIRMED,
         floors=floors,
         vertical=VerticalInformation(levels=[FloorLevel(floor_id=f.floor_id) for f in floors]),
         issues=issues,
     )
-    if prims.source_kind == "RASTER":
+    if kind == "RASTER":
         uabm.issues.append(
             Issue(
                 code="SCAN_NOT_REVIEWED",
@@ -423,16 +456,18 @@ def _detection_issues(result: WallResult, floor: FloorPlan) -> list[Issue]:
 
 
 # -- schedule and tags ------------------------------------------------------
-def _schedule(prims: DrawingPrimitives, scale: float):
+def _schedule(drawings: list[DrawingPrimitives]):
     """Read door/window sizes from text rows. Conflicting rows are reported, not merged."""
     rows: dict[str, tuple[float, float, float | None]] = {}
     issues = []
-    lines: dict[int, list] = defaultdict(list)
-    for t in prims.texts:
-        lines[round(t.position[1] / max(t.height * 0.8, 1e-9))].append(t)
-    texts = [clean(t.text) for t in prims.texts]
-    for row in lines.values():
-        texts.append(" ".join(clean(t.text) for t in sorted(row, key=lambda t: t.position[0])))
+    texts = []
+    for prims in drawings:
+        lines: dict[int, list] = defaultdict(list)
+        for t in prims.texts:
+            lines[round(t.position[1] / max(t.height * 0.8, 1e-9))].append(t)
+        texts += [clean(t.text) for t in prims.texts]
+        for row in lines.values():
+            texts.append(" ".join(clean(t.text) for t in sorted(row, key=lambda t: t.position[0])))
     clash = set()
     for text in texts:
         found = parse_schedule_row(text)
