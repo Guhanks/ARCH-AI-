@@ -49,6 +49,9 @@ class Opening(Contract):
     sill_height: Quantity = Field(default_factory=Quantity, description="Above floor level")
     head_height: Quantity = Field(default_factory=Quantity, description="Above floor level")
     tag: str | None = Field(None, description="Schedule mark such as W1 or D2")
+    same_as: str | None = Field(
+        None, description="Doorway between split levels drawn on both plans: the copy on the higher floor"
+    )
     provenance: Provenance
 
 
@@ -213,6 +216,17 @@ class UABM(Contract):
 
     def openings(self) -> dict[str, Opening]:
         return {o.opening_id: o for f in self.floors for o in f.openings}
+
+    def opening_span(self, opening_id: str) -> tuple[float, float] | None:
+        """(sill, head) above the building datum, or None while heights are unknown."""
+        o = self.openings()[opening_id]
+        if o.same_as:
+            return self.opening_span(o.same_as)
+        floor = next(f for f in self.floors if any(x.opening_id == opening_id for x in f.openings))
+        level = self.vertical.level(floor.floor_id)
+        if not (level and level.elevation.usable and o.sill_height.usable and o.head_height.usable):
+            return None
+        return level.elevation.value + o.sill_height.value, level.elevation.value + o.head_height.value
 
     def facade(self, facade_id: str) -> FacadeSegment | None:
         return next((f for f in self.facades if f.facade_id == facade_id), None)

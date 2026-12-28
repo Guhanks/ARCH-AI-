@@ -68,3 +68,15 @@ def confirm_heights(uabm: UABM, floor_to_floor: float = 3.0) -> None:
             o.sill_height = Quantity.confirmed(0.0 if o.opening_type == "DOOR" else 0.3, "user")
         if not o.head_height.usable:
             o.head_height = Quantity.confirmed(2.1, "user")
+
+
+def approved_concept(uabm: UABM, style="CONTEMPORARY", **prefs):
+    """A rule-based design whose assumptions the user has approved."""
+    from ai_engine.agents.exterior_design.designer import design
+    from shared.contracts import DesignPreferences
+    from shared.enums import ApprovalStatus, DesignStyle
+
+    concept = design(uabm, 1, "C-1", DesignStyle(style), DesignPreferences(**prefs))
+    for a in concept.assumptions:
+        a.approval_status = ApprovalStatus.APPROVED
+    return concept

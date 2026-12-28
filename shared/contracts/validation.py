@@ -81,3 +81,18 @@ class VisualReport(Contract):
     passed: bool
     findings: list[VisualFinding] = Field(default_factory=list)
     measurements: dict[str, dict[str, float]] = Field(default_factory=dict)
+
+
+class ModelValidationReport(Contract):
+    """Everything known about a finished model. ``passed`` is what later stages obey."""
+
+    report_id: str
+    model_id: str
+    passed: bool
+    gate: GateReport
+    integrity: list[Finding] = Field(default_factory=list)
+    structural: list[Finding] = Field(
+        default_factory=list, description="Points a structural engineer must review. Never a safety claim."
+    )
+    component_count: int = 0
+    glb_sha256: str

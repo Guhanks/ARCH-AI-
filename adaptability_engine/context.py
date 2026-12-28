@@ -8,6 +8,7 @@ from functools import cached_property
 from typing import Protocol
 
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
 
 from shared.constants import SOURCE_TOLERANCE_FACTOR, Tolerance
 from shared.contracts.building import UABM
@@ -78,6 +79,17 @@ class Context:
             if level and level.elevation.usable and level.floor_to_floor.usable:
                 base = level.elevation.value
                 out[f.floor_id] = (base, base + level.floor_to_floor.value)
+        return out
+
+    @cached_property
+    def solid_spans(self) -> dict[str, tuple[float, float]]:
+        """Like ``spans``, but floors with nothing beneath them reach the ground."""
+        out = {}
+        for fid, (base, top) in self.spans.items():
+            own = self.footprints[fid]
+            under = [self.footprints[o] for o, (b, _) in self.spans.items() if b < base - 0.02 and o != fid]
+            held = unary_union(under).intersection(own).area if under else 0.0
+            out[fid] = (base if held >= 0.05 * own.area else float("-inf"), top)
         return out
 
     @cached_property

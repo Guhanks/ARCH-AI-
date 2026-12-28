@@ -6,11 +6,11 @@ from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 from adaptability_engine.context import Context
-from adaptability_engine.geometry_checks import deviation
+from adaptability_engine.geometry_checks import deviation, on_path, part_of
 from adaptability_engine.rules.base import fail, insufficient, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
-from shared.plan_geometry import polygons, union_of
+from shared.plan_geometry import polygons, union_of, wall_line
 
 
 def check_concept(ctx: Context) -> CheckResult:
@@ -35,16 +35,22 @@ def check_model(ctx: Context) -> CheckResult:
     slab = ctx.uabm.vertical.slab_thickness.value
     for floor in ctx.uabm.floors:
         base, top = ctx.spans[floor.floor_id]
-        # Above most heads and below the ceiling, so doors and windows do not break the ring.
-        heads = [o.head_height.value for o in floor.openings if o.head_height.value]
-        z = base + max([*heads, 0.0])
-        z = (z + top - slab) / 2 if z < top - slab - 0.02 else base + 0.5 * (top - slab - base)
-        cut = ctx.model.section(z, [C.WALL])
+        # Walls cut at several heights, with the plan's own openings closed so the ring is whole.
+        # Whether those openings are right is the OPENINGS check's business, not this one's.
+        ceiling = top - slab
+        heights = [base + 0.05, base + 0.5 * (ceiling - base), ceiling - 0.05]
+        walls = {w.wall_id: w for w in floor.walls}
+        closed = [
+            part_of(wall_line(walls[o.wall_id]), *on_path(wall_line(walls[o.wall_id]).coords, o.center, o.width + 0.02))
+            .buffer(walls[o.wall_id].thickness / 2, cap_style="flat")
+            for o in floor.openings
+        ]
+        cut = unary_union([*(ctx.model.section(z, [C.WALL]) for z in heights), *closed])
         own = cut.intersection(ctx.footprints[floor.floor_id].buffer(1.0))
         filled = unary_union([Polygon(p.exterior) for p in polygons(own, 0.01)])
         voids = [p for p in polygons(filled.difference(own), 0.5) if _is_void(p, floor)]
         solid = filled.difference(unary_union(voids)) if voids else filled
-        others = [f for f, (b, t) in ctx.spans.items() if f != floor.floor_id and b < z < t]
+        others = [f for f, (b, t) in ctx.spans.items() if f != floor.floor_id and b < heights[-1] and t > heights[0]]
         if others:  # split levels: ignore the neighbour's walls
             solid = solid.difference(
                 unary_union([ctx.footprints[o] for o in others]).difference(ctx.footprints[floor.floor_id])

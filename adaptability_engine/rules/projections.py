@@ -36,7 +36,7 @@ def check_concept(ctx: Context) -> CheckResult:
             continue
         boxes.append((k, plan))
         body = [
-            ctx.footprints[fid] for fid, (b, t) in ctx.spans.items() if b < k.z_top - 0.01 and t > k.z_bottom + 0.01
+            ctx.footprints[fid] for fid, (b, t) in ctx.solid_spans.items() if b < k.z_top - 0.01 and t > k.z_bottom + 0.01
         ]
         if body:
             inside = unary_union(body).intersection(plan).area

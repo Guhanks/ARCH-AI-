@@ -126,8 +126,8 @@ class _Designer:
 
     def _opening_mappings(self) -> None:
         for floor in self.u.ordered_floors():
-            base, _ = floor_span(self.u, floor)
             for o in floor.openings:
+                sill, head = self.u.opening_span(o.opening_id)
                 is_door = o.opening_type in (OpeningType.DOOR, OpeningType.OPENING)
                 self.c.opening_mappings.append(
                     OpeningMapping(
@@ -136,8 +136,8 @@ class _Designer:
                         opening_type=o.opening_type,
                         center=o.center,
                         width=o.width,
-                        sill_elevation=round(base + o.sill_height.value, 4),
-                        head_elevation=round(base + o.head_height.value, 4),
+                        sill_elevation=round(sill, 4),
+                        head_elevation=round(head, 4),
                         frame_material_id=self.s.door.material_id if is_door else self.s.frame.material_id,
                         treatment="main entrance" if o.opening_id == self.u.reasoning.main_entrance_id else "standard",
                     )
@@ -233,9 +233,8 @@ class _Designer:
             self._balconies(f, ops, floor, base)
 
     def _range(self, f: FacadeSegment, o: Opening) -> tuple[Opening, float, float, float, float]:
-        base, _ = floor_span(self.u, self.u.floor(f.floor_id))
         u0, u1 = opening_range(f, o.center, o.width)
-        return o, u0, u1, base + o.sill_height.value, base + o.head_height.value
+        return o, u0, u1, *self.u.opening_span(o.opening_id)
 
     def _add(self, kind, f, u0, u1, z0, z1, projection, material, why, offset=0.0, host=None, spacing=None) -> bool:
         u0, u1 = max(0.0, u0), min(f.length, u1)
@@ -266,6 +265,8 @@ class _Designer:
         plan = strip_on_path(f.path, u0, u1, offset, offset + projection)
         for floor in self.u.floors:
             base, top = floor_span(self.u, floor)
+            if sits_on_ground(self.u, floor):
+                base = float("-inf")  # its plinth reaches the ground
             if base < z1 - 0.01 and top > z0 + 0.01:
                 if union_of(floor.footprint).intersection(plan).area > max(0.005, 0.03 * plan.area):
                     return True

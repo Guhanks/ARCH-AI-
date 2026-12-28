@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from shared.constants import Tolerance
 from shared.contracts.building import UABM
 from shared.contracts.common import Issue
@@ -44,8 +46,35 @@ def coordinate(uabm: UABM) -> list[Issue]:
                     [upper.floor_id],
                 )
             )
+    issues += _shared_doorways(uabm)
     issues += check_levels(uabm)
     return issues
+
+
+def _shared_doorways(uabm: UABM) -> list[Issue]:
+    """A doorway between split levels is drawn on both plans but exists once, at the higher floor."""
+    out = []
+    floors = uabm.ordered_floors()
+    for o in uabm.openings().values():
+        o.same_as = None
+    for i, lower in enumerate(floors):
+        for upper in floors[i + 1 :]:
+            if not stands_beside(upper, lower):
+                continue
+            for a in lower.openings:
+                for b in upper.openings:
+                    if math.dist(a.center, b.center) < 0.10 and abs(a.width - b.width) < 0.05:
+                        a.same_as = b.opening_id
+                        out.append(
+                            _issue(
+                                "SHARED_DOORWAY",
+                                Severity.INFO,
+                                f"{a.tag or a.opening_id} is drawn on both {lower.name} and {upper.name}. It is built "
+                                "once, at the higher floor level, and needs steps on the lower side.",
+                                [a.opening_id, b.opening_id],
+                            )
+                        )
+    return out
 
 
 def stands_beside(upper, lower) -> bool:
@@ -80,7 +109,7 @@ def missing_vertical(uabm: UABM) -> list[str]:
     on_facade = {o for f in uabm.facades for o in f.opening_ids}
     for f in uabm.ordered_floors():
         lacking = [
-            o for o in f.openings if not (o.sill_height.usable and o.head_height.usable)
+            o for o in f.openings if not o.same_as and not (o.sill_height.usable and o.head_height.usable)
         ]
         outer = [o for o in lacking if o.opening_id in on_facade]
         if outer:
@@ -121,6 +150,8 @@ def check_levels(uabm: UABM) -> list[Issue]:
         slab = v.slab_thickness.value if v.slab_thickness.usable else 0.0
         clear = level.floor_to_floor.value - (slab or 0.0)
         for o in f.openings:
+            if o.same_as:
+                continue
             if o.head_height.usable and o.head_height.value > clear + Tolerance.LEVEL:
                 issues.append(
                     _issue(
