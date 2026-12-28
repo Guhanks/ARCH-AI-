@@ -8,6 +8,8 @@ from dataclasses import asdict, dataclass
 
 EYE_HEIGHT = 1.70
 MARGIN = 0.86  # share of the frame the building may fill
+ON_THE_ROAD = 9.0  # metres in front of the house where the street view ends at the bottom
+WIDEST = 3.2  # width to height of the street view of a long, low house
 Vec = tuple[float, float, float]
 
 
@@ -61,7 +63,7 @@ def bearing(view: str, lean: int = -1) -> float:
 
 
 def frame_size(view: str, width: int, height: int) -> tuple[int, int]:
-    """The street view is 4:3 like a photograph, with about as many pixels as the others."""
+    """The largest frame. The street view is up to 4:3 like a photograph, and lower for a long, low house."""
     return (width, width * 3 // 4) if view == "street" else (width, height)
 
 
@@ -134,11 +136,12 @@ def _street(view, corners, middle, angle, width, height) -> Camera:
 def _from_the_road(corners, middle, angle, width, height, lean) -> Camera:
     """Straight on at eye level, a little to the entrance side, with room for the road below the house."""
     f, r, u = _axes(angle)
-    fov = 50.0
+    across = [_dot([a - b for a, b in zip(c, middle, strict=True)], r) for c in corners]
+    span = max(across) - min(across)
+    fov = min(66.0, max(50.0, 50.0 + (span - 14.0) * 0.6))  # a long house would push the camera far away
     tan_x = math.tan(math.radians(fov) / 2)
     wide, tall, sky = 0.78, 0.74, 0.07  # shares of the frame
-    across = [_dot([a - b for a, b in zip(c, middle, strict=True)], r) for c in corners]
-    step = 0.07 * (max(across) - min(across)) * lean
+    step = 0.07 * span * lean
     target = (middle[0] + r[0] * step, middle[1] + r[1] * step, EYE_HEIGHT)
     rel = [[a - b for a, b in zip(c, target, strict=True)] for c in corners]
     depth = [(_dot(d, r), d[2], _dot(d, f)) for d in rel]
@@ -151,7 +154,17 @@ def _from_the_road(corners, middle, angle, width, height, lean) -> Camera:
         if max(xs) - min(xs) <= wide and max(map(abs, xs)) <= 0.46 and max(ys) - min(ys) <= tall:
             break
         distance *= 1.02
-    shift = (max(ys) - (0.5 - sky)) * height / width
+    # From here in shares of the width. The frame ends on the road: more would only show empty ground.
+    top, tallest = max(ys) * height / width, height / width
+    above = max(sky * tallest, 0.28 * (max(ys) - min(ys)) * tallest)
+    below = EYE_HEIGHT / max(1.0, distance - nearest - ON_THE_ROAD) / (2 * tan_x)
+    needed = above + top + below
+    if needed >= tallest:
+        frame, above = tallest, sky * tallest
+    else:
+        frame = max(needed, 1 / WIDEST)
+        above += frame - needed
+    shift, height = top + above - frame / 2, round(frame * width)
     position = tuple(t - distance * a for t, a in zip(target, f, strict=True))
     return Camera("street", False, position, f, r, u, fov, 0.0, shift, width, height)
 

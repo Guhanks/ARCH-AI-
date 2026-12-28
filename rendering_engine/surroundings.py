@@ -108,9 +108,10 @@ def planting(house: Box, setting: dict[str, Box], entrance_right: bool = True) -
         # a young tree on the verge, on the side away from the entrance
         add("young", (left + 0.85) if side > 0 else (right - 0.85), edge + 0.66, 1.0, 0.02)
         add("near", (left - 5.2) if side > 0 else (right + 5.2), edge + 0.6, 0.36, 0.02)
-        # across the road, for reflections in the windows
+        # across the road and behind the camera, for reflections in the windows
+        beyond = max(30.0, 1.4 * width + 6.0)
         for i in range(6):
-            add("far", (u0 + u1) / 2 + (i - 2.5) * 6 + rng.uniform(-1, 1), v1 + 30 + rng.uniform(0, 3), 0.4, 0.15)
+            add("far", (u0 + u1) / 2 + (i - 2.5) * 6 + rng.uniform(-1, 1), v1 + beyond + rng.uniform(0, 3), 0.4, 0.15)
     elif width:
         for i in range(max(2, round(width / 1.6))):
             add("fern", u0 + (i + 0.5) * 1.6, v1 + 0.9, 0.8)

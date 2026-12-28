@@ -83,25 +83,31 @@ def _parapet(asm, roof: RoofSpec, area, taller, top, material, concept, common) 
 
 def _pitched(asm, roof: RoofSpec, area, top, wall_material, common) -> None:
     slope = math.tan(math.radians(roof.pitch_degrees))
-    solids, under = [], []
+    covers, rooms, walls = [], [], []
     for poly in polygons(area):
         rects = cover_rectangles(poly)
         if rects is None:
             raise ValueError(f"{roof.roof_id}: a pitched roof needs a rectangular or stepped outline")
         for r in rects:
             shape = _wedge(r, roof, top + SEAT * slope, slope)
-            solids.append(shape(SHELL))
-            under.append(shape(0.0))
-    below = union(under)
-    shell = union(solids) - below
+            under = shape(0.0)
+            covers.append(shape(SHELL) - under)
+            # Only the space over the wing itself stays clear: a lower roof passes under its overhang.
+            rooms.append(prism(r, top - 50, top + 50) ^ under)
+            walls.append(prism(_rim(r), top, top + 50) ^ under)
+    shell = union(covers) - union(rooms)
     asm.add(Part(f"{roof.roof_id}-COVER", C.ROOF, f"{roof.roof_type.title()} roof", shell, roof.material_id,
                  host_id=roof.roof_id, **common))  # fmt: skip
-    # Close the space between the ceiling slab and the slope along the outline.
-    ring = area.difference(area.buffer(-GABLE_WALL, join_style="mitre"))
-    infill = prism(ring, top, top + 50) ^ below
+    # Close the space between the ceiling slab and the slope around every wing. Where a lower roof
+    # runs up against a higher one, the end of the higher one stands free.
+    infill = union(walls)
     if not infill.is_empty():
         asm.add(Part(f"PARAPET-{roof.roof_id}", C.PARAPET, "Gable and eaves wall", infill, wall_material,
                      host_id=roof.roof_id, **common))  # fmt: skip
+
+
+def _rim(area):
+    return area.difference(area.buffer(-GABLE_WALL, join_style="mitre"))
 
 
 def _wedge(rect: Polygon, roof: RoofSpec, z_wall: float, slope: float):

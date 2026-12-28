@@ -8,7 +8,7 @@ Blender renders the exact GLB file that passed Gate 2, in its own container. A m
 | Standard | 1600 × 900 | 96 | 13 s for an elevation, 35 to 75 s with plants and evening light |
 | High | 2560 × 1440 | 256 | Several minutes with plants and evening light, not measured |
 
-**Views:** from the street, 4:3 like a photograph; front, rear, left and right without perspective; two perspectives
+**Views:** from the street, 4:3 like a photograph and wider for a long, low house; front, rear, left and right without perspective; two perspectives
 from eye level; one from above. Corner views look from the side the entrance is on.
 
 **Light:** evening with lamps on, clear day, overcast or golden hour. When north and the latitude are known, the sun

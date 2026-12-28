@@ -1,6 +1,6 @@
 # Benchmark results
 
-Made by `python -m scripts.evaluate_benchmarks` on 2026-12-28 11:46 UTC (Python 3.12.10, 36.7 s).
+Made by `python -m scripts.evaluate_benchmarks` on 2026-12-28 12:03 UTC (Python 3.12.10, 55.3 s).
 
 These 15 plans are drawn by this repository, each as DXF and as PDF, so the right answers are
 known exactly. Real office drawings are messier. **These numbers do not predict accuracy on real drawings.**

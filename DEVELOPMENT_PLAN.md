@@ -6,7 +6,7 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 
 | Suite | Result |
 |---|---|
-| Python, against the running stack | 1158 passed, none skipped |
+| Python, against the running stack | 1165 passed, none skipped |
 | Browser, against the development site | 5 of 5 |
 | Browser, against the production site, before the first real drawing and the street view | 4 of 4 |
 | Frontend units | 10 passed |
@@ -22,7 +22,7 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 | 1. Drawing intelligence | DXF, PDF with or without layers, several plans on one sheet, layer roles, schedules, basic scans | **One real drawing tested.** On scans, doors and curves can be missed |
 | 2. Orientation and geometry | Scale, north, walls, curves, openings, rooms, courtyards, corrections by hand | Correcting has no undo button; earlier versions are kept |
 | 3. Architectural intelligence | Shape, wings, facades, room connections, floor alignment, split levels | Elevations and sections are recognised as such, but heights are not read from them |
-| 4. Exterior design and AACS | Four styles, three roof types, stair tower and portico on what the plan shows, street setting, ten checks at two gates | Pitched roofs only on outlines made of rectangles. Tower and portico only with a flat roof in the modern styles. Plot limits are not checked |
+| 4. Exterior design and AACS | Four styles, three roof types, stair tower and portico on what the plan shows, street setting, ten checks at two gates | Pitched roofs only on outlines made of rectangles. Tower and portico only with a flat roof in the modern styles. Plot limits are not checked Fronts of plans without a drawn stair or columns are correct but plain: a door, windows, sunshades, a floor band and one or two accents |
 | 5. 3D geometry | One closed solid per component, GLB, COLLADA, IFC4, Blender | IFC files were read back, but not opened in a BIM program |
 | 6. Validation and rendering | Measurement of the finished file, eight views, four kinds of light, plants and sky, three qualities, image check | Processor only: about a minute for the street view in standard quality |
 | 7. SketchUp | `.skp` export with groups, tags, materials and IDs; extension to check it | **Never opened in SketchUp.** [Checklist](geometry_engine/sketchup/README.md) |

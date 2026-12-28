@@ -7,13 +7,17 @@ import io
 import numpy as np
 import pytest
 from PIL import Image
+from shapely.geometry import box
 
+from architecture_engine.massing import cover_rectangles
 from geometry_engine.interchange.glb import write_glb
 from geometry_engine.kernel import build_model
-from rendering_engine.cameras import bearing, camera, frame_size
+from geometry_engine.kernel.solids import prism
+from rendering_engine.cameras import WIDEST, bearing, camera, frame_size
 from rendering_engine.presets import LIGHTING, place_sun
 from rendering_engine.surroundings import Axes, planting
 from shared.contracts.export import ALL_VIEWS
+from shared.plan_geometry import polygons, union_of
 from tests.benchmarks.shapes import ALL
 from tests.helpers import approved_concept, building
 from validation_engine.visual import _project, _triangles, check, silhouette
@@ -143,7 +147,38 @@ def test_street_view_stands_on_the_road_at_eye_level():
         assert c.forward == pytest.approx((0, 1, 0)) and not c.orthographic
         assert 1.2 < c.position[2] < 2.2 and c.position[1] < lo[1] - 6
         foot, top = c.project(((lo[0] + hi[0]) / 2, lo[1], 0.0)), c.project((lo[0], lo[1], hi[2]))
-        assert foot[1] < 0.95 * h and top[1] > 0.03 * h  # road below the house, sky above it
+        assert foot[1] < 0.95 * c.height and top[1] > 0.03 * c.height  # road below the house, sky above it
+
+
+@pytest.mark.parametrize("wide,high", [(4.8, 4.5), (8.4, 6.6), (13.1, 4.5), (13.1, 7.5), (16.1, 7.5), (40.7, 4.5)])
+def test_street_view_is_filled_by_the_house_not_by_empty_ground(wide, high):
+    c = camera("street", (0, 0, 0), (wide, 10, high), 270.0, *frame_size("street", 1600, 900))
+    (left, top), (right, foot) = c.project((0, 0, high)), c.project((wide, 0, 0))
+    assert 0 < left < right < c.width and 0 < top < foot < c.height <= 1200
+    assert right - left > 0.55 * c.width or foot - top > 0.55 * c.height
+    lowest = c.height == round(c.width / WIDEST)  # a very long house leaves room, which goes to the sky
+    assert foot > 0.7 * c.height and (top < 0.5 * c.height or lowest)
+    under = c.project((wide / 2, -10.0, 0.0))  # the road ends 11 m in front of the house
+    assert under is None or under[1] >= c.height
+
+
+def test_every_wing_closes_its_own_gable():
+    """Two parallel wings of different size: the end of the higher one stands free above the lower roof."""
+    u = building("t_shaped")
+    model = build_model(u, approved_concept(u, "TRADITIONAL"), "M-1")
+    roof = next(r for r in approved_concept(u, "TRADITIONAL").roofs if r.roof_type.value == "GABLE")
+    wings = [r for p in polygons(union_of(roof.outline)) for r in cover_rectangles(p)]
+    assert len(wings) > 1
+    wall = next(p for p in model.parts if p.component_id == f"PARAPET-{roof.roof_id}").solid
+    top = roof.base_elevation + roof.thickness
+    for w in wings:
+        x0, y0, x1, y1 = w.bounds
+        along_x = x1 - x0 >= y1 - y0
+        for end in ((x0, x1) if along_x else (y0, y1)):
+            inside = end + (0.1 if end in (x0, y0) else -0.1)
+            x, y = (inside, (y0 + y1) / 2) if along_x else ((x0 + x1) / 2, inside)
+            probe = prism(box(x - 0.05, y - 0.05, x + 0.05, y + 0.05), top + 0.1, top + 0.4)
+            assert (wall ^ probe).volume() == pytest.approx(probe.volume(), rel=1e-3), (w.bounds, end)
 
 
 def test_corner_views_look_from_the_entrance_side():
