@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from drawing_engine.detection.layers import RoleMap, summarise_layers
+from drawing_engine.detection.elements import guessed_wall_layers, read_roles
 from drawing_engine.detection.north import find_north
 from drawing_engine.detection.views import find_views
 from drawing_engine.reconstruction.scale import detect_scale
@@ -12,12 +12,17 @@ from shared.enums import DrawingType, LayerRole, ScaleStatus, Severity
 
 
 def analyse(
-    drawing_id: str, prims: DrawingPrimitives, confirmed_roles: dict[str, LayerRole] | None = None
+    drawing_id: str,
+    prims: DrawingPrimitives,
+    confirmed_roles: dict[str, LayerRole] | None = None,
+    metres_per_unit: float | None = None,
 ) -> DrawingAnalysis:
-    layers = summarise_layers(prims)
-    roles = RoleMap.build(layers, confirmed_roles or {})
+    """``metres_per_unit`` is a scale the user has already stated; it replaces the detected one
+    wherever sizes matter, but never the record of what was detected."""
     scale, issues = detect_scale(prims)
-    views = find_views(prims, roles, scale.metres_per_unit or prims.metres_per_unit)
+    metres = metres_per_unit or scale.metres_per_unit or prims.metres_per_unit
+    layers, roles, elements = read_roles(prims, confirmed_roles or {}, metres)
+    views = find_views(prims, roles, metres)
     north = find_north(prims, roles)
 
     if prims.source_kind == "RASTER":
@@ -25,10 +30,21 @@ def analyse(
             _ask("SCAN_NEEDS_REVIEW", "This is a scan. Doors, curves and small details may be missing, so every "
                  "wall and opening must be checked against the original.", Severity.WARNING)
         )
-    if not roles.has(LayerRole.WALL):
+    guessed = guessed_wall_layers(layers, confirmed_roles or {})
+    if guessed:
+        issues.append(
+            _ask("WALL_LAYER_UNKNOWN", "The layer names do not say where the walls are. Judging by the lines, they are on "
+                 f"{guessed}. Confirm this, or choose another layer.")
+        )  # fmt: skip
+    elif not roles.has(LayerRole.WALL):
         issues.append(
             _ask("WALL_LAYER_UNKNOWN", "No layer was recognised as walls. Choose the wall layer.")
         )
+    if elements.summary():
+        issues.append(
+            Issue(code="LINES_SORTED_BY_SHAPE", severity=Severity.INFO,
+                  message=f"Some lines were recognised by their shape, whatever their layer: {elements.summary()}.")
+        )  # fmt: skip
     if scale.status is ScaleStatus.UNKNOWN:
         issues.append(
             _ask("SCALE_UNKNOWN", "The scale could not be established. Enter it or measure a known length.")

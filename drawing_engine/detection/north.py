@@ -51,12 +51,17 @@ def find_north(prims: DrawingPrimitives, roles: RoleMap) -> list[NorthCandidate]
         if not _N.match(t.text) or t.insert_id in used:
             continue
         near = t.height * 12
+        rose = _compass_rose(prims, t)
+        if rose is not None:
+            out.append(_candidate(rose, 0.9, "Letters N, S, E and W around a compass", [t.id]))
+            continue
 
         def keep(p, t=t, near=near) -> bool:
             if roles.of(p.layer, p.block) not in (LayerRole.NORTH, LayerRole.UNKNOWN):
                 return False
-            q = p.center if hasattr(p, "center") else p.p0
-            return math.dist(q, t.position) < near
+            # Every end must be near: lines of a frame or table only pass by.
+            ends = [p.center] if hasattr(p, "center") else [p.p0, p.p1]
+            return all(math.dist(q, t.position) < near for q in ends)
 
         centre = _centroid(prims, keep)
         if centre and math.dist(centre, t.position) > t.height * 0.3:
@@ -71,6 +76,30 @@ def find_north(prims: DrawingPrimitives, roles: RoleMap) -> list[NorthCandidate]
                 )
             )
     return out
+
+
+def _compass_rose(prims: DrawingPrimitives, north) -> float | None:
+    """Direction from S to N, when E and W stand where they should on either side."""
+    letters = {
+        c: [t.position for t in prims.texts if t.text.strip().upper() == c
+            and math.dist(t.position, north.position) < north.height * 12]
+        for c in "SEW"
+    }  # fmt: skip
+    for s in letters["S"]:
+        centre = ((north.position[0] + s[0]) / 2, (north.position[1] + s[1]) / 2)
+        reach = math.dist(north.position, s) / 2
+        up = _direction(s, north.position)
+        sides = [
+            any(
+                abs(math.dist(p, centre) - reach) < 0.4 * reach
+                and abs((_direction(centre, p) - up - turn + 180) % 360 - 180) < 15
+                for p in letters[c]
+            )
+            for c, turn in (("E", -90), ("W", 90))
+        ]
+        if reach > 0 and all(sides):
+            return up
+    return None
 
 
 def _direction(a, b) -> float:

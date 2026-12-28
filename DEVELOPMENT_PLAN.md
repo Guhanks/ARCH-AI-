@@ -6,8 +6,9 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 
 | Suite | Result |
 |---|---|
-| Python, in a fresh copy of the repository started with one command | 1021 passed, none skipped |
-| Browser, against the development site and the production site | 4 of 4 on each |
+| Python, against the running stack | 1064 passed, none skipped |
+| Browser, against the development site | 5 of 5 |
+| Browser, against the production site, before the reader was extended for the first real drawing | 4 of 4 |
 | Frontend units | 9 passed |
 | SketchUp extension against a stand-in for SketchUp | 5 passed |
 | [Benchmark](docs/testing/benchmark-results.md), 15 kinds of building as DXF and PDF | Every target met. 0 of 644 deliberately broken designs and models approved |
@@ -18,7 +19,7 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 | Phase | Built | Limits |
 |---|---|---|
 | 0. Foundation | Accounts, roles, projects, uploads, jobs, audit log, versions, containers | No password reset by email; an administrator does it on the command line |
-| 1. Drawing intelligence | DXF, PDF with or without layers, several plans on one sheet, layer roles, schedules, basic scans | **Real drawings untested.** On scans, doors and curves can be missed |
+| 1. Drawing intelligence | DXF, PDF with or without layers, several plans on one sheet, layer roles, schedules, basic scans | **One real drawing tested.** On scans, doors and curves can be missed |
 | 2. Orientation and geometry | Scale, north, walls, curves, openings, rooms, courtyards, corrections by hand | Correcting has no undo button; earlier versions are kept |
 | 3. Architectural intelligence | Shape, wings, facades, room connections, floor alignment, split levels | Elevations and sections are recognised as such, but heights are not read from them |
 | 4. Exterior design and AACS | Four styles, three roof types, ten checks at two gates | Pitched roofs only on outlines made of rectangles. Plot limits are not checked |
@@ -29,9 +30,12 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 
 ## Not proven, in order of importance
 
-1. **How well it reads your drawings.** The benchmark plans are tidy because this repository draws them. Two or three
-   real files in `tests/golden/real` will show more than all other tests. The specification asks for 30 to 50 checked
-   plans, and only the office can supply those.
+1. **How well it reads your drawings.** The benchmark plans are tidy because this repository draws them. The first real
+   one, a ground floor plotted from AutoCAD, could not be read at first: walls, stairs and dimension lines shared one
+   layer, and the layer called `WALLS` held something else. The reader now copes, and the result equals a count by hand
+   (20 walls, 6 doors, 5 windows, 2 ventilators, 6 rooms, 65.65 m2). It also found two contradictions in the drawing's
+   own window list. The next drawing may have other habits. The specification asks for 30 to 50 checked plans, and only
+   the office can supply those.
 2. **SketchUp files in SketchUp.** Somebody with a licence needs about half an hour for the checklist.
 3. **Gemini.** The connection is written and tested against a local copy of Google's interface, never against Google.
    `./dev.ps1 check-gemini` tests it once there is a key.
@@ -46,8 +50,9 @@ State on 28 December 2026. All nine phases of the specification are built. Where
 
 ## Next steps worth doing
 
-1. Read real drawings, and add each failure to `tests/drawing/`.
+1. Read more real drawings, and add each failure to `tests/drawing/`.
 2. Do the SketchUp checklist.
 3. Read floor heights and openings from sections and elevations.
 4. Check setbacks and plot limits.
 5. Undo in the geometry editor.
+6. Build outside stairs and garden walls. Today the design only names them.

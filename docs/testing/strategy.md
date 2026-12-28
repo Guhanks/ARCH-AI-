@@ -17,7 +17,8 @@ Tests of the stack are skipped when it is not running, so look at the number of 
 
 ## Not covered
 
-- Real office drawings. See [tests/golden/real](../../tests/golden/real/README.md).
+- Real office drawings, except one. It is private and not in this repository; an invented sheet with the same habits
+  (`tests/benchmarks/office_style.py`) stands in for it. See [tests/golden/real](../../tests/golden/real/README.md).
 - SketchUp itself. The extension is tested against a stand-in.
 - Google's live service. The adapter is tested against a local copy of its interface.
 - Many people at the same time. There is one test of simultaneous edits, but no load test.

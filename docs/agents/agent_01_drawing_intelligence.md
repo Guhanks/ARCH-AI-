@@ -15,6 +15,7 @@ Code: `ai_engine/agents/drawing_intelligence/`
 | `drawing_id` | str | yes |  |
 | `primitives` | DrawingPrimitives | yes |  |
 | `confirmed_roles` | dict[str, LayerRole] | no |  |
+| `metres_per_unit` | float or none | no |  |
 | `assistant` | Assistant or none | no |  |
 
 ## Output: DrawingAnalysis

@@ -90,6 +90,11 @@ function Review({ d, edit, next, onConfirmed }: { d: DrawingDetail; edit: boolea
   }, [a.views, focus, preview.data]);
   const changeView = (id: string, change: Partial<NonNullable<Confirmation["views"]>[number]>) =>
     setForm({ ...form, views: form.views!.map((v) => (v.view_id === id ? { ...v, ...change } : v)) });
+  const guessed = a.layers.filter((l) => l.suggested_role === "WALL" && l.confidence! < 0.6 && !form.layer_roles?.[l.name]);
+  const acceptWalls = () => setForm({ ...form, layer_roles: { ...form.layer_roles, ...Object.fromEntries(guessed.map((l) => [l.name, "WALL" as LayerRole])) } });
+  // The open points ask for these for as long as they are unanswered, so the remarks do not repeat them.
+  const asked = ["SCALE_UNKNOWN", "SCALE_UNCONFIRMED", "WALL_LAYER_UNKNOWN", ...d.open_points.map((i) => i.code), ...(d.status === "CONFIRMED" ? ["VIEW_UNCONFIRMED"] : [])];
+  const remarks = a.issues!.filter((i) => !asked.includes(i.code));
   const dirty = JSON.stringify(form) !== JSON.stringify(initial(d));
   const plans = form.views!.filter((v) => v.drawing_type === "FLOOR_PLAN").length;
   const suggestions = [...(a.scale.evidence ?? []), ...(a.scale.suggestions ?? [])];
@@ -117,7 +122,14 @@ function Review({ d, edit, next, onConfirmed }: { d: DrawingDetail; edit: boolea
         </ul>
       </div>
       <fieldset disabled={!edit} className="space-y-4">
-        {(d.open_points.length > 0 || a.issues!.length > 0) && <Panel title="To check"><Issues items={[...d.open_points, ...a.issues!]} /></Panel>}
+        {(d.open_points.length > 0 || remarks.length > 0) && <Panel title="To check"><Issues items={[...d.open_points, ...remarks]} /></Panel>}
+        {guessed.length > 0 && !Object.values(form.layer_roles ?? {}).includes("WALL") && (
+          <Panel title="Walls">
+            <p className="mb-3">The layer names do not say where the walls are. Judging by the lines, they are on {guessed.map((l, i) => <span key={l.name}>{i > 0 && " and "}<strong>{l.name}</strong></span>)}, shown in black in the drawing.</p>
+            <Button small tone="main" onClick={acceptWalls}>Yes, these are the walls</Button>
+            <p className="mt-3 text-sm text-soft">If not, choose the wall layer in the list of layers below.</p>
+          </Panel>
+        )}
         <Panel title="Scale" side={<Badge state={d.scale_status} />}>
           <div className="space-y-3">
             {perUnit ? <p>The first view measures <strong className="num">{a.views[0] ? `${((a.views[0].bounds[2] - a.views[0].bounds[0]) * perUnit).toFixed(2)} × ${((a.views[0].bounds[3] - a.views[0].bounds[1]) * perUnit).toFixed(2)} m` : "–"}</strong> with this scale. Does that look right?</p> : <p className="text-warn">The scale is not known. Choose the drawing unit, or measure something you know the length of.</p>}

@@ -31,7 +31,7 @@ def reason(uabm: UABM) -> SpatialReasoning:
             reach = walls[o.wall_id].thickness / 2 + 0.1
             near = sorted(rid for rid, s in shapes.items() if s.distance(Point(o.center)) <= reach)
             beside[o.opening_id] = set(near)
-            if len(near) == 2 and o.opening_type is not OpeningType.WINDOW:
+            if len(near) == 2 and o.opening_type in (OpeningType.DOOR, OpeningType.OPENING):
                 pairs.setdefault((near[0], near[1]), []).append(o.opening_id)
         ids = list(shapes)
         for i, a in enumerate(ids):

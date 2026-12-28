@@ -17,6 +17,7 @@ from backend.app.core.config import get_settings
 from backend.app.core.exceptions import AppError, Blocked, Conflict
 from backend.app.models import Drawing, Project, ProjectFile, User
 from backend.app.services import audit, storage
+from drawing_engine.detection.elements import guessed_wall_layers
 from drawing_engine.ingestion import UnsupportedFile, classify, page_count, read_dxf, read_image, read_pdf, render_page
 from drawing_engine.ingestion.pdf import NoVectorContent
 from drawing_engine.reconstruction.building import Sheet
@@ -99,7 +100,7 @@ def analyse(db: Session, drawing: Drawing, project: Project, prims: DrawingPrimi
     confirmed = DrawingConfirmation.model_validate(drawing.confirmation or {})
     result = DrawingIntelligenceAgent().run(
         ReadInput(drawing_id=drawing.id, primitives=prims, confirmed_roles=confirmed.layer_roles,
-                  assistant=assistant(project.allow_ai))
+                  metres_per_unit=stated_scale(confirmed), assistant=assistant(project.allow_ai))
     )  # fmt: skip
     a = result.output
     drawing.analysis = a.model_dump(mode="json")
@@ -111,13 +112,21 @@ def analyse(db: Session, drawing: Drawing, project: Project, prims: DrawingPrimi
     return result
 
 
+def stated_scale(given: DrawingConfirmation) -> float | None:
+    """Metres per drawing unit as the reviewer stated or measured it."""
+    if given.calibration:
+        return from_calibration(given.calibration).metres_per_unit
+    return given.metres_per_unit
+
+
 def confirm(db: Session, drawing: Drawing, project: Project, given: DrawingConfirmation, user: User) -> Drawing:
-    """Apply layer roles, scale and view choices. New layer roles mean the views are found again."""
+    """Apply layer roles, scale and view choices. New layer roles or a new scale mean the views are found again."""
     if not drawing.analysis:
         raise Conflict("This drawing has not been read yet.")
     before = DrawingConfirmation.model_validate(drawing.confirmation or {})
     drawing.confirmation = given.model_dump(mode="json")
-    if given.layer_roles != before.layer_roles:
+    used = stated_scale(before) or DrawingAnalysis.model_validate(drawing.analysis).scale.metres_per_unit
+    if given.layer_roles != before.layer_roles or (stated_scale(given) or used) != used:
         analyse(db, drawing, project, primitives(drawing))
     analysis = confirmed_analysis(drawing)
     drawing.scale, drawing.scale_status = analysis.scale.metres_per_unit, analysis.scale.status
@@ -155,10 +164,15 @@ def open_points(a: DrawingAnalysis, given: DrawingConfirmation) -> list[Issue]:
 
     plans = [v for v in a.views if v.drawing_type is DrawingType.FLOOR_PLAN]
     if plans:
-        if a.scale.status is not ScaleStatus.CONFIRMED:
+        if a.scale.status is ScaleStatus.UNKNOWN:
+            need("SCALE_UNKNOWN", "Enter the scale, or measure a known length.")
+        elif a.scale.status is not ScaleStatus.CONFIRMED:
             need("SCALE_UNCONFIRMED", "Confirm the scale.")
         roles = {x.name: x.suggested_role for x in a.layers} | given.layer_roles
-        if LayerRole.WALL not in roles.values():
+        guessed = guessed_wall_layers(a.layers, given.layer_roles)
+        if guessed:
+            need("WALL_LAYER_UNKNOWN", f"Confirm that the walls are on {guessed}, or choose another layer.")
+        elif LayerRole.WALL not in roles.values():
             need("WALL_LAYER_UNKNOWN", "Choose the wall layer.")
         if any(v.floor_index is None for v in plans):
             need("FLOOR_UNKNOWN", "Say which floor each plan shows.")

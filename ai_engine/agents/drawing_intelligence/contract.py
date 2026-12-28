@@ -12,6 +12,7 @@ class Input(AgentInput):
     drawing_id: str
     primitives: DrawingPrimitives
     confirmed_roles: dict[str, LayerRole] = {}
+    metres_per_unit: float | None = None  # a scale the user has stated
     assistant: Assistant | None = None
 
 

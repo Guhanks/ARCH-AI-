@@ -54,7 +54,7 @@ def find_views(
     segments = []
     use_roles = roles.has(LayerRole.WALL)
     for line in prims.lines:
-        role = roles.of(line.layer, line.block)
+        role = roles.element(line)
         if (role in BUILDING_ROLES) if use_roles else (role not in EXCLUDED_WHEN_UNKNOWN):
             segments.append((*line.p0, *line.p1))
     if not segments:

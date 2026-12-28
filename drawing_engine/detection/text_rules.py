@@ -42,7 +42,7 @@ def classify_title(text: str) -> tuple[DrawingType, int | None] | None:
 
 ROOM_TYPES: list[tuple[str, str]] = [
     ("BEDROOM", r"BED ?ROOM|\bBED\b|\bBR ?\d|MASTER|\bM\.? ?BED|GUEST"),
-    ("LIVING", r"LIVING|DRAWING|LOUNGE|FAMILY|\bHALL\b|SITTING"),
+    ("LIVING", r"LIVING|DRAWING(?!S| *(?:DETAIL|NO\b|NUMBER|TITLE|SHEET|BY\b|DATE|SCALE))|LOUNGE|FAMILY|\bHALL\b|SITTING"),
     ("DINING", r"DINING|\bDIN\b"),
     ("KITCHEN", r"KITCHEN|\bKIT\b|PANTRY"),
     ("BATHROOM", r"BATH|TOILET|\bTOI\b|\bWC\b|W\.C|WASH ?ROOM|POWDER|LAVATORY|\bT ?& ?B\b"),
@@ -69,12 +69,29 @@ def room_type(label: str) -> str | None:
     return None
 
 
-MARK_RX = re.compile(r"^(?P<kind>[DWV])[\s-]?(?P<num>\d{1,3})(?P<suffix>[A-Z]?)$")
+#: D1, W2, V1 and the two-letter marks offices add to them: ED entrance door, PD pooja
+#: door, KW1 kitchen window. Without a number only door marks are accepted.
+MARK_RX = re.compile(
+    r"^(?:(?P<kind>[DWV]|[EMPFSTBKG]D|[KBTFSCL]W|[KBT]V)[\s-]?(?P<num>\d{1,3})(?P<suffix>[A-Z]?)|(?P<bare>[EMPFSTBKG]D))$"
+)
+
+#: Places that are open on at least one side, so no walls are expected around them.
+OPEN_AREA_RX = re.compile(
+    r"PORTICO|\bPORCH|VERANDAH?|SIT ?OUT|PASSAGE|BALCONY|TERRACE|\bDECK\b|PARKING|CAR ?PORCH|DRIVE ?WAY|LAWN|GARDEN"
+)
 
 
 def mark(text: str) -> str | None:
     m = MARK_RX.match(clean(text).upper())
-    return f"{m['kind']}{m['num']}{m['suffix']}" if m else None
+    if not m:
+        return None
+    return m["bare"] or f"{m['kind']}{m['num']}{m['suffix']}"
+
+
+def mark_kind(tag: str) -> str:
+    """D, W or V: what a mark stands for."""
+    letters = re.match(r"[A-Z]+", tag)[0]
+    return letters[-1]
 
 
 _FEET_RX = re.compile(
@@ -113,23 +130,39 @@ def parse_plot_scale(text: str) -> float | None:
 
 
 _SIZE_RX = re.compile(r"(\d{3,4})\s*(?:MM)?\s*[X\u00d7*]\s*(\d{3,4})", re.IGNORECASE)
+_FEET = r"\d+\s*['\u2019\u2032]\s*-?\s*(?:\d+(?:\s*\d+/\d+)?\s*[\"\u201d\u2033])?"
+_FEET_SIZE_RX = re.compile(rf"({_FEET})\s*[X\u00d7*]\s*({_FEET})", re.IGNORECASE)
+_LEGEND_RX = re.compile(r"^\s*([A-Z]{1,2}[\s-]?\d{0,3}[A-Z]?)\s*[-:=]\s*[A-Z]", re.IGNORECASE)
 _SILL_RX = re.compile(r"\bSILL\b\D{0,12}(\d{1,4})", re.IGNORECASE)
+
+
+def parse_size(text: str) -> tuple[float, float] | None:
+    """The first 'width x height' in a text, in metres: 1500x1200 or 5' 0" X 4' 0"."""
+    t = clean(text)
+    m = _FEET_SIZE_RX.search(t)
+    if m:
+        w, h = parse_length(m[1]), parse_length(m[2])
+        return (w[0], h[0]) if w and h else None
+    m = _SIZE_RX.search(t)
+    return (int(m[1]) / 1000, int(m[2]) / 1000) if m else None
+
+
+def legend_mark(text: str) -> str | None:
+    """'ED - ENTRANCE DOOR' -> 'ED': a line of a door and window list."""
+    m = _LEGEND_RX.match(clean(text))
+    return mark(m[1]) if m else None
 
 
 def parse_schedule_row(text: str) -> tuple[str, float, float, float | None] | None:
     """'W1 1500x1200 SILL 900' -> (mark, width, height, sill), metres."""
     t = clean(text)
-    head = re.match(r"^\s*([DWV][\s-]?\d{1,3}[A-Z]?)\b", t, re.IGNORECASE)
-    size = _SIZE_RX.search(t)
+    # After a two-letter mark a space ends the name: 'ED 3' 6"' is ED, not ED3.
+    head = re.match(r"^\s*([DWV][\s-]?\d{1,3}[A-Z]?|[A-Z]{2}-?\d{0,3}[A-Z]?)\b", t, re.IGNORECASE)
+    size = parse_size(t)
     if not head or not size:
         return None
     tag = mark(head[1])
     if tag is None:
         return None
     sill = _SILL_RX.search(t)
-    return (
-        tag,
-        int(size[1]) / 1000,
-        int(size[2]) / 1000,
-        int(sill[1]) / 1000 if sill else (0.0 if tag.startswith("D") else None),
-    )
+    return (tag, *size, int(sill[1]) / 1000 if sill else (0.0 if mark_kind(tag) == "D" else None))

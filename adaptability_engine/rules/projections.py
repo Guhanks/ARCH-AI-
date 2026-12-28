@@ -8,12 +8,13 @@ from adaptability_engine.context import Context
 from adaptability_engine.rules.base import fail, note, result
 from shared.contracts.validation import CheckResult, Finding
 from shared.enums import ComponentType as C
-from shared.plan_geometry import strip_on_path
+from shared.plan_geometry import strip_on_path, to_shapely
 
 #: These pairs are meant to meet: a railing stands on its balcony, a canopy may join a portal.
 MAY_TOUCH = {frozenset({C.BALCONY, C.RAILING})}
 SMALL = 0.01  # square metres in plan; the builder trims overlaps this small at corners
 MAX_UNSUPPORTED = 1.5  # metres a proposed element may project before review is demanded
+MAX_CANTILEVER = 3.0  # beyond this it must stand on columns that the plan shows
 
 
 def check_concept(ctx: Context) -> CheckResult:
@@ -43,6 +44,9 @@ def check_concept(ctx: Context) -> CheckResult:
             if inside > max(SMALL, 0.05 * plan.area):
                 out.append(fail("ELEMENT_IN_BUILDING", f"{k.component_id} runs into another part of the building.",
                                 [k.component_id], 0.0, round(inside, 3)))  # fmt: skip
+        if k.projection > MAX_CANTILEVER and k.component_type is not C.STEPS and not _on_columns(ctx, f, plan):
+            out.append(fail("PROJECTION_UNSUPPORTED", f"{k.component_id} projects {k.projection:.2f} m with no drawn column "
+                            "to carry it.", [k.component_id], MAX_CANTILEVER, round(k.projection, 3)))  # fmt: skip
         if k.projection > MAX_UNSUPPORTED and k.component_type is not C.STEPS:
             out.append(note("PROJECTION_NEEDS_REVIEW", f"{k.component_id} projects {k.projection:.2f} m. A structural "
                             "engineer must review it.", [k.component_id]))  # fmt: skip
@@ -60,6 +64,13 @@ def check_concept(ctx: Context) -> CheckResult:
                 out.append(fail("ELEMENTS_COLLIDE", f"{a.component_id} and {b.component_id} overlap.",
                                 [a.component_id, b.component_id], 0.0, round(shared, 4), SMALL))  # fmt: skip
     return result("COLLISIONS", out, max(1, len(boxes)))
+
+
+def _on_columns(ctx: Context, facade, plan) -> bool:
+    """Whether a column from the plan stands under the outer part of an element, or right beside it."""
+    columns = [to_shapely(c.boundary) for fl in ctx.uabm.floors if fl.floor_id == facade.floor_id for c in fl.columns]
+    house = ctx.footprints[facade.floor_id]
+    return any(c.distance(plan) < 0.05 and c.distance(house) > 0.3 for c in columns)
 
 
 def check_model(ctx: Context) -> CheckResult:

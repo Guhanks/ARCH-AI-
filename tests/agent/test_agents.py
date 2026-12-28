@@ -177,15 +177,27 @@ def test_revision_with_unknown_ids_is_stopped():
 def test_ai_layer_names_are_only_suggestions():
     prims = primitives("l_shaped").model_copy(deep=True)
     for line in prims.lines:
+        if "GLAZ" in line.layer.upper():
+            line.layer = "VITRAGE"
+    plain = call("drawing_intelligence", drawing_id="D", primitives=prims).output
+    assert next(x for x in plain.layers if x.name == "VITRAGE").suggested_role == "UNKNOWN"
+    assistant = helper({"layers": [{"name": "VITRAGE", "role": "WINDOW"}, {"name": "INVENTED", "role": "DOOR"}]})
+    r = call("drawing_intelligence", drawing_id="D", primitives=prims, assistant=assistant)
+    layer = next(x for x in r.output.layers if x.name == "VITRAGE")
+    assert layer.suggested_role == "WINDOW" and layer.confidence < 0.6 and "AI" in layer.reason
+    assert r.output.views and "INVENTED" not in {x.name for x in r.output.layers}
+
+
+def test_wall_layer_with_an_unknown_name_is_a_question():
+    """Its lines give it away, but only the user can confirm it."""
+    prims = primitives("l_shaped").model_copy(deep=True)
+    for line in prims.lines:
         if "WALL" in line.layer.upper():
             line.layer = "MUR-EXT"
-    plain = call("drawing_intelligence", drawing_id="D", primitives=prims).output
-    assert next(x for x in plain.layers if x.name == "MUR-EXT").suggested_role == "UNKNOWN"
-    assistant = helper({"layers": [{"name": "MUR-EXT", "role": "WALL"}, {"name": "INVENTED", "role": "DOOR"}]})
-    r = call("drawing_intelligence", drawing_id="D", primitives=prims, assistant=assistant)
+    r = call("drawing_intelligence", drawing_id="D", primitives=prims)
     layer = next(x for x in r.output.layers if x.name == "MUR-EXT")
-    assert layer.suggested_role == "WALL" and layer.confidence < 0.6 and "AI" in layer.reason
-    assert r.output.views and "INVENTED" not in {x.name for x in r.output.layers}
+    assert layer.suggested_role == "WALL" and layer.confidence < 0.6
+    assert "WALL_LAYER_UNKNOWN" in {i.code for i in r.issues}
 
 
 def test_schemas_use_only_plain_keywords():

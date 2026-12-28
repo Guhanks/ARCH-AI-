@@ -276,6 +276,7 @@ def real_drawing(path: str) -> dict:
         out["floors"].append({
             "index": floor.level_index, "footprint_area": round(union_of(floor.footprint).area, 2),
             "walls": len(floor.walls), "doors": kinds["DOOR"], "windows": kinds["WINDOW"],
+            "ventilators": kinds["VENTILATOR"],
             "rooms": sorted(r.label for r in floor.rooms if r.label),
         })  # fmt: skip
     seen = {f["index"]: f for f in out["floors"]}
@@ -284,7 +285,7 @@ def real_drawing(path: str) -> dict:
         if got is None:
             out["problems"].append(f"Floor {want['index']} was not found.")
             continue
-        for key in ("walls", "doors", "windows"):
+        for key in ("walls", "doors", "windows", "ventilators"):
             if key in want and want[key] != got[key]:
                 out["problems"].append(f"Floor {want['index']}: {got[key]} {key} found, {want[key]} expected.")
         if "footprint_area" in want and abs(got["footprint_area"] / want["footprint_area"] - 1) > 0.01:

@@ -13,7 +13,7 @@ next to it under the same name, for example `villa.dxf` and `villa.json`:
 ```json
 {
   "floors": [
-    {"index": 0, "footprint_area": 142.6, "walls": 21, "doors": 9, "windows": 11, "rooms": ["LIVING", "KITCHEN"]}
+    {"index": 0, "footprint_area": 142.6, "walls": 21, "doors": 9, "windows": 11, "ventilators": 2, "rooms": ["LIVING", "KITCHEN"]}
   ],
   "confirm": {
     "metres_per_unit": 0.001,
@@ -23,6 +23,7 @@ next to it under the same name, for example `villa.dxf` and `villa.json`:
 ```
 
 - `index` is 0 for the ground floor. Leave out any count you have not checked.
+- `walls` includes walls that stand outside the house, such as a garden wall.
 - `footprint_area` is in square metres, measured to the outer face of the walls.
 - `confirm` is optional and holds what you would confirm on the Drawing review screen, when the app cannot work it
   out.

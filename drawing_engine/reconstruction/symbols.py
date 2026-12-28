@@ -139,4 +139,5 @@ def group_symbols(
         sym = groups.setdefault(find(i), Symbol(kind))
         sym.ids.append(item.id)
         (sym.arcs if isinstance(item, ArcM) else sym.segs).append(item)
-    return out + list(groups.values())
+    # Door frames drawn on the window layer are too small to be an opening of their own.
+    return out + [g for g in groups.values() if g.arcs or float(np.ptp(g.points(), axis=0).max()) >= 0.2]

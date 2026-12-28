@@ -2731,6 +2731,11 @@ export interface components {
              */
             tag: string | null;
             /**
+             * Scheduled Height
+             * @description Height in the door and window schedule, when it gives no sill
+             */
+            scheduled_height: number | null;
+            /**
              * Same As
              * @description Doorway between split levels drawn on both plans: the copy on the higher floor
              */

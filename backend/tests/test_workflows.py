@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from tests.benchmarks.draw import draw, to_dxf
+from tests.benchmarks.office_style import office_pdf
 from tests.benchmarks.shapes import by_name
 
 pytestmark = pytest.mark.stack
@@ -190,3 +191,29 @@ def test_edits_at_the_same_moment_are_all_kept(me):
     assert u["site"]["constraints"] == ["Keep the tree"]
     assert u["orientation"]["front_direction"] is not None
     assert u["vertical"]["plinth_height"]["value"] is not None
+
+
+def test_walls_found_by_shape_wait_for_the_reviewer(me):
+    drawing = me.upload(office_pdf(), "office.pdf")[0]
+    body = {
+        "metres_per_unit": drawing["analysis"]["scale"]["metres_per_unit"],
+        "views": [{k: v[k] for k in ("view_id", "drawing_type", "floor_index")} for v in drawing["analysis"]["views"]],
+    }
+    path = f"/drawings/{drawing['id']}/confirm"
+    first = me.call("PATCH", path, json=body)
+    assert first["status"] == "NEEDS_REVIEW" and [i["code"] for i in first["open_points"]] == ["WALL_LAYER_UNKNOWN"]
+    guessed = [x["name"] for x in drawing["analysis"]["layers"] if x["suggested_role"] == "WALL"]
+    then = me.call("PATCH", path, json=body | {"layer_roles": dict.fromkeys(guessed, "WALL")})
+    assert then["status"] == "CONFIRMED" and not then["open_points"]
+    assert me.get(f"/buildings/{me.reconstruct()}")["uabm"]["floors"][0]["walls"]
+
+
+def test_a_new_scale_reads_the_shapes_again(me):
+    """Doors and dimension lines are told apart by their real size, so a wrong scale hides them."""
+    drawing = me.upload(office_pdf(), "office.pdf")[0]
+    by_shape = lambda d: [i["message"] for i in d["analysis"]["issues"] if i["code"] == "LINES_SORTED_BY_SHAPE"]  # noqa: E731
+    path = f"/drawings/{drawing['id']}/confirm"
+    right = drawing["analysis"]["scale"]["metres_per_unit"]
+    wrong = me.call("PATCH", path, json={"metres_per_unit": right * 10})
+    assert by_shape(wrong) != by_shape(drawing)
+    assert by_shape(me.call("PATCH", path, json={"metres_per_unit": right})) == by_shape(drawing)

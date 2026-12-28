@@ -70,6 +70,11 @@ def apply_heights(uabm: UABM, given: HeightInput, user: str) -> UABM:
             o.head_height = Quantity.confirmed(exact[o.opening_id].head, note)
             continue
         sill, head = ranges[o.opening_type]
+        if o.scheduled_height and head is not None and not given.replace:
+            # The drawing gives the height. With the stated head, the sill follows from it.
+            o.sill_height = _derived(max(0.0, round(head - o.scheduled_height, 4)), f"head less the height of {o.tag} in the schedule")
+            o.head_height = Quantity.confirmed(head, note)
+            continue
         individual = o.sill_height.source and not o.sill_height.source.startswith("stated by")
         if head is None or (individual and not given.replace and o.sill_height.usable and o.head_height.usable):
             continue

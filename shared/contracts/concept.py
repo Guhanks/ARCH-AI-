@@ -79,7 +79,7 @@ class FacadeComponent(Contract):
     z_bottom: float
     z_top: float
     offset: float = Field(0.0, ge=0, description="Gap between wall face and component")
-    projection: float = Field(gt=0, le=3.0)
+    projection: float = Field(gt=0, le=4)
     material_id: str
     slat_spacing: float | None = Field(None, gt=0, description="SCREEN only")
     origin_type: OriginType = OriginType.PROPOSED

@@ -36,6 +36,7 @@ function Form({ b }: { b: BuildingDetail }) {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setValues({ ...values, [k]: e.target.value });
   const num = (k: string) => (values[k] ? Number(values[k]) : null);
   const floors = [...u.floors].sort((x, y) => y.level_index - x.level_index);
+  const listed = u.floors.flatMap((f) => f.openings).filter((o) => o.scheduled_height).length;
   const kinds = new Set(u.floors.flatMap((f) => f.openings.map((o) => o.opening_type)));
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[1fr_420px]">
@@ -63,6 +64,7 @@ function Form({ b }: { b: BuildingDetail }) {
                   </div>
                 </div>
               ))}
+              {listed > 0 && !replace && <p className="mt-4 text-sm text-soft">{listed === 1 ? "One window has its height" : `${listed} windows have their height`} in the schedule on your drawing. For these, the sill is the head height you enter less that height.</p>}
               <div className="mt-4"><Tick label="Also replace heights that were read from a door and window schedule" checked={replace} onChange={(e) => setReplace(e.target.checked)} /></div>
               <Problem error={save.error} className="mt-3" />
               {edit && <Button type="submit" tone="main" className="mt-4" disabled={hint.isPending} busy={save.isPending}>{missing ? "Confirm these heights" : "Save heights"}</Button>}

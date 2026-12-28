@@ -32,14 +32,16 @@ class DrawingIntelligenceAgent(Agent[Input, Output]):
     uses_model = True
 
     def work(self, data: Input) -> AgentResult[Output]:
-        analysis = analyse(data.drawing_id, data.primitives, data.confirmed_roles)
+        analysis = analyse(data.drawing_id, data.primitives, data.confirmed_roles, data.metres_per_unit)
         generator, version, notes = "deterministic", None, []
         unknown = [x for x in analysis.layers if x.suggested_role is LayerRole.UNKNOWN and x.name not in data.confirmed_roles]
         if data.assistant and unknown:
             try:
                 guesses = self._name_layers(data, [x.name for x in unknown])
                 if guesses:
-                    analysis = analyse(data.drawing_id, data.primitives, {**guesses, **data.confirmed_roles})
+                    analysis = analyse(
+                        data.drawing_id, data.primitives, {**guesses, **data.confirmed_roles}, data.metres_per_unit
+                    )
                     for layer in analysis.layers:
                         if layer.name in guesses:
                             layer.suggested_role = guesses[layer.name]

@@ -13,8 +13,16 @@ from dataclasses import replace
 from ai_engine.agents.exterior_design.styles import GLASS, INTERIOR, PLINTH, STYLES, Style
 from ai_engine.agents.exterior_design.wording import CHOSEN, MOOD, intent
 from architecture_engine.facade import opening_range
-from architecture_engine.massing import cover_rectangles, floor_span, roof_region, sits_on_ground
+from architecture_engine.massing import (
+    cover_rectangles,
+    floor_span,
+    outdoor_columns,
+    outdoor_parts,
+    roof_region,
+    sits_on_ground,
+)
 from architecture_engine.multifloor import missing_vertical
+from drawing_engine.detection.text_rules import OPEN_AREA_RX
 from shared.contracts.building import UABM, FacadeSegment, Opening
 from shared.contracts.common import Assumption, Issue
 from shared.contracts.concept import (
@@ -41,6 +49,8 @@ from shared.plan_geometry import from_shapely, strip_on_path, union_of
 EDGE = 0.05  # keep additions this far from facade ends
 SHADE_OVERLAP = 0.15
 SHADE_GAP = 0.05
+MAX_PORCH = 4.0  # columns farther out than this belong to something else
+WAYS_IN = (OpeningType.DOOR, OpeningType.OPENING)
 C = ComponentType
 
 
@@ -111,6 +121,9 @@ class _Designer:
         self._massing()
         self._opening_mappings()
         self._roofs()
+        for floor in self.u.floors:
+            self._porch(floor)
+            self._outside(floor)
         for facade in self.u.facades:
             self._facade(facade)
         self._assume()
@@ -134,7 +147,7 @@ class _Designer:
         for floor in self.u.ordered_floors():
             for o in floor.openings:
                 sill, head = self.u.opening_span(o.opening_id)
-                is_door = o.opening_type in (OpeningType.DOOR, OpeningType.OPENING)
+                is_door = o.opening_type in WAYS_IN
                 self.c.opening_mappings.append(
                     OpeningMapping(
                         source_opening_id=o.opening_id,
@@ -207,6 +220,7 @@ class _Designer:
         floor = self.u.floor(f.floor_id)
         base, top = floor_span(self.u, floor)
         slab = self.u.vertical.slab_thickness.value
+        ceiling = min([top - slab, *(k.z_bottom for k in self.c.components if k.facade_id == f.facade_id)])
         ops = sorted((self._range(f, self.openings[o]) for o in f.opening_ids), key=lambda r: r[1])
         front = f.side is FacadeSide.FRONT
         self.c.facade_treatments.append(
@@ -222,11 +236,11 @@ class _Designer:
             return
         entrance = next((r for r in ops if r[0].opening_id == self.u.reasoning.main_entrance_id), None)
         if entrance:
-            self._entrance(f, entrance, base, top - slab)
+            self._entrance(f, entrance, base, ceiling)
         if sits_on_ground(self.u, floor) and not f.is_courtyard:
             self._steps(f, ops)
         if self.p.sunshades:
-            self._shades(f, ops, top - slab, entrance)
+            self._shades(f, ops, ceiling, entrance)
         if f.is_courtyard:
             return
         if self.s.band_projection:
@@ -235,13 +249,68 @@ class _Designer:
         if self.s.base_course and sits_on_ground(self.u, floor):
             self._base_course(f, ops, base)
         if front and self.s.feature_bay and not f.is_curved:
-            self._feature_bay(f, ops, base, top - slab, entrance)
+            self._feature_bay(f, ops, base, ceiling, entrance)
         if front and self.s.fins and not f.is_curved:
-            self._fins(f, ops, base, top - slab)
+            self._fins(f, ops, base, ceiling)
         if front and self.s.screen and not f.is_curved:
-            self._screen(f, ops, base, top - slab)
+            self._screen(f, ops, base, ceiling)
         if not sits_on_ground(self.u, floor):
             self._balconies(f, ops, floor, base)
+
+    def _porch(self, floor) -> None:
+        """Columns drawn in front of the house carry a roof. The plan shows the columns, not that roof."""
+        columns = outdoor_columns(floor) if sits_on_ground(self.u, floor) else []
+        if not columns:
+            return
+        _, top = floor_span(self.u, floor)
+        z1 = top - self.u.vertical.slab_thickness.value
+        roof = next((r for r in self.c.roofs if r.floor_id == floor.floor_id and r.pitch_degrees), None)
+        if roof:  # stay clear of the eaves
+            z1 -= roof.overhang * math.tan(math.radians(roof.pitch_degrees)) + 0.05
+        count = f"{len(columns)} free-standing column{'s' if len(columns) > 1 else ''}"
+        corners = [p for c in columns for p in c.boundary.exterior]
+        built = []
+        for f in self.u.facades:
+            if f.floor_id != floor.floor_id or f.side is not FacadeSide.FRONT or f.is_curved:
+                continue
+            (x0, y0), (x1, y1) = f.path[0], f.path[-1]
+            ux, uy = (x1 - x0) / f.length, (y1 - y0) / f.length
+            along = [(x - x0) * ux + (y - y0) * uy for x, y in corners]
+            out = [(x - x0) * uy - (y - y0) * ux for x, y in corners]
+            a, b = max(0.0, min(along)), min(f.length, max(along))
+            if b - a >= 0.1 and 0.6 <= max(out) <= MAX_PORCH and self._add(
+                C.CANOPY, f, a, b, z1 - 0.15, z1, max(out), self.s.trim.material_id,
+                f"A roof over the {count} drawn in front of the house.",
+            ):  # fmt: skip
+                built.append((b - a, max(out)))
+        ids = [c.column_id for c in columns]
+        names = [t.text.title() for t in floor.labels if OPEN_AREA_RX.search(t.text.upper()) and "PASSAGE" not in t.text.upper()]
+        place = names[0] if names else "covered area"
+        if built:
+            width, depth = sum(w for w, _ in built), max(d for _, d in built)
+            text = (
+                f"The plan shows {count} ({place}) but no roof over them. A flat roof "
+                f"{width:.2f} m wide and up to {depth:.2f} m deep is proposed. It needs structural review."
+            )
+        else:
+            text = f"The plan shows {count} ({place}). No roof fits over them, so they carry nothing."
+        self.c.assumptions.append(
+            Assumption(assumption_id=f"A-PORCH-{floor.floor_id}", statement=text, critical=True, element_ids=ids)
+        )
+
+    def _outside(self, floor) -> None:
+        """Say which drawn parts the model leaves out, so that nobody takes it for the whole plan."""
+        stairs, walls = outdoor_parts(floor)
+        named = [(len(stairs), "stair"), (len(walls), "wall")]
+        parts = " and ".join(f"{n} {what}{'s' if n > 1 else ''}" for n, what in named if n)
+        if parts:
+            self.c.assumptions.append(
+                Assumption(
+                    assumption_id=f"A-OUTSIDE-{floor.floor_id}", critical=True,
+                    statement=f"The plan shows {parts} outside the house. The model shows the house only, without them.",
+                    element_ids=[s.stair_id for s in stairs] + [w.wall_id for w in walls],
+                )
+            )  # fmt: skip
 
     def _range(self, f: FacadeSegment, o: Opening) -> tuple[Opening, float, float, float, float]:
         u0, u1 = opening_range(f, o.center, o.width)
@@ -310,7 +379,7 @@ class _Designer:
     def _steps(self, f, ops) -> None:
         """Doors above ground level need a way up. Treads are 0.30 m and risers at most 0.17 m."""
         for o, u0, u1, sill, _ in ops:
-            if o.opening_type is OpeningType.WINDOW or o.same_as or sill < 0.10:
+            if o.opening_type not in WAYS_IN or o.same_as or sill < 0.10:
                 continue
             risers = math.ceil(sill / 0.17)
             depth = round(0.60 + 0.30 * (risers - 1), 2)  # a landing, then the treads
@@ -439,7 +508,7 @@ class _Designer:
         slab = self.u.vertical.slab_thickness.value
         lower = [union_of(o.footprint) for o in self.u.floors if o.level_index < floor.level_index]
         for o, u0, u1, *_ in ops:
-            if o.opening_type not in (OpeningType.DOOR, OpeningType.OPENING):
+            if o.opening_type not in WAYS_IN:
                 continue
             outside = strip_on_path(f.path, u0, u1, 0.05, 1.0)
             if any(g.intersection(outside).area > 0.8 * outside.area for g in lower):

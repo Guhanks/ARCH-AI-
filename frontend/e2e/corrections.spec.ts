@@ -40,6 +40,34 @@ test("corrections by hand on a two-storey plan", async ({ page }) => {
   await expect(page.getByText("10 of 10 checks passed")).toBeVisible();
 });
 
+test("an office sheet whose layer names mislead", async ({ page }) => {
+  await register(page, "Office sheet");
+  await newProject(page, "Portico house");
+  await page.locator("#files").setInputFiles(file("office.pdf"));
+  await page.getByRole("button", { name: "Review drawings" }).click({ timeout: 90_000 });
+
+  // Confirming without an answer to the wall question leaves it open.
+  await page.getByRole("button", { name: "Confirm this drawing" }).click();
+  await expect(page.getByText("Confirm the scale.")).toBeHidden();
+  await expect(page.getByText(/^Confirm that the walls are on/)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Rebuild the plan" })).toBeHidden();
+  await page.getByRole("button", { name: "Yes, these are the walls" }).click();
+  await page.getByRole("button", { name: "Confirm this drawing" }).click();
+  await page.getByRole("button", { name: "Rebuild the plan" }).click();
+  await expect(page.getByText(/ventilator/).first()).toBeVisible();
+
+  const accept = page.getByRole("button", { name: "Accept", exact: true });
+  for (let left = await accept.count(); left > 0; left--) {
+    await accept.first().click();
+    await expect(accept).toHaveCount(left - 1);
+  }
+  await approveBuilding(page);
+  await page.getByRole("button", { name: "Generate designs" }).first().click();
+  await page.getByRole("button", { name: /^Generate \d designs?$/ }).click();
+  await expect(page.getByText(/free-standing columns/).first()).toBeVisible();
+  await expect(page.getByText(/outside the house\. The model shows the house only/).first()).toBeVisible();
+});
+
 test("a viewer can look but not work", async ({ page, browser }) => {
   const other = await (await browser.newContext()).newPage();
   const guest = await register(other, "Guest");

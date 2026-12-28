@@ -6,7 +6,8 @@ from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
-from shared.contracts.building import UABM, FloorPlan
+from shared.contracts.building import UABM, Column, FloorPlan, Stair, Wall
+from shared.enums import WallType
 from shared.plan_geometry import polygons, simplify, to_shapely, union_of
 
 LEVEL_TOLERANCE = 0.02
@@ -89,3 +90,17 @@ def cover_rectangles(poly: Polygon, limit: int = 8) -> list[Polygon] | None:
         if poly.difference(done.buffer(0.02)).area < 0.01:
             return chosen if len(chosen) <= limit else None
     return None
+
+
+def outdoor_columns(floor: FloorPlan) -> list[Column]:
+    """Columns that stand free outside the walls, as under a portico."""
+    house = union_of(floor.footprint)
+    return [c for c in floor.columns if house.distance(to_shapely(c.boundary)) > 0.3]
+
+
+def outdoor_parts(floor: FloorPlan) -> tuple[list[Stair], list[Wall]]:
+    """Stairs and walls drawn outside the house. The model holds the house only, so these are not in it."""
+    house = union_of(floor.footprint)
+    shapes = [(s, to_shapely(s.boundary)) for s in floor.stairs]
+    stairs = [s for s, p in shapes if p.intersection(house).area < 0.5 * p.area]
+    return stairs, [w for w in floor.walls if w.wall_type is WallType.UNKNOWN]

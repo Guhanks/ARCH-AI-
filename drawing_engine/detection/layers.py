@@ -107,16 +107,23 @@ def role_from_block(name: str | None) -> LayerRole | None:
 
 
 class RoleMap:
-    """Resolves the role of a primitive from the confirmed layers and its block name."""
+    """Resolves the role of a primitive from its own shape, the confirmed layers and its block name."""
 
-    def __init__(self, roles: dict[str, LayerRole]) -> None:
+    def __init__(self, roles: dict[str, LayerRole], elements: dict[str, LayerRole] | None = None) -> None:
         self._roles = roles
+        self._elements = elements or {}
 
     @classmethod
-    def build(cls, layers: list[LayerInfo], confirmed: dict[str, LayerRole]) -> RoleMap:
+    def build(
+        cls, layers: list[LayerInfo], confirmed: dict[str, LayerRole], elements: dict[str, LayerRole] | None = None
+    ) -> RoleMap:
         roles = {info.name: info.suggested_role for info in layers}
         roles.update(confirmed)
-        return cls(roles)
+        return cls(roles, elements)
+
+    def element(self, item) -> LayerRole:
+        """Role of one line, arc or text. What its shape shows wins over its layer."""
+        return self._elements.get(item.id) or self.of(item.layer, item.block)
 
     def of(self, layer: str, block: str | None = None) -> LayerRole:
         role = self._roles.get(layer, LayerRole.UNKNOWN)

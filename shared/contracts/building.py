@@ -49,6 +49,9 @@ class Opening(Contract):
     sill_height: Quantity = Field(default_factory=Quantity, description="Above floor level")
     head_height: Quantity = Field(default_factory=Quantity, description="Above floor level")
     tag: str | None = Field(None, description="Schedule mark such as W1 or D2")
+    scheduled_height: float | None = Field(
+        None, description="Height in the door and window schedule, when it gives no sill"
+    )
     same_as: str | None = Field(
         None, description="Doorway between split levels drawn on both plans: the copy on the higher floor"
     )

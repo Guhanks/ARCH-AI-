@@ -7,14 +7,14 @@ import math
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from architecture_engine.massing import floor_span, sits_on_ground, slab_region
+from architecture_engine.massing import floor_span, outdoor_columns, sits_on_ground, slab_region
 from geometry_engine.kernel.model import Assembly, Part
 from geometry_engine.kernel.solids import prism, ribbon, union
 from shared.contracts.building import UABM, FloorPlan, Opening, Wall
 from shared.contracts.concept import ExteriorConcept
 from shared.enums import ComponentType as C
 from shared.enums import OpeningType, OriginType, WallType
-from shared.plan_geometry import polygons, to_shapely, union_of, wall_line, wall_region
+from shared.plan_geometry import polygons, strip_on_path, to_shapely, union_of, wall_line, wall_region
 
 FRAME = 0.05  # width of a frame member
 FRAME_DEPTH = 0.07
@@ -60,6 +60,12 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
             if not o.same_as:
                 asm.add_hole(_hole(hosts[o.wall_id], o, *uabm.opening_span(o.opening_id)))
 
+    paths = {f.facade_id: f.path for f in uabm.facades}
+    porches = [
+        (k.z_bottom, strip_on_path(paths[k.facade_id], k.u_start, k.u_end, k.offset, k.offset + k.projection))
+        for k in concept.components if k.component_type is C.CANOPY
+    ]  # fmt: skip
+
     # Walls first: slabs and plinths are trimmed around them where levels are split.
     for floor in floors:
         base, top = floor_span(uabm, floor)
@@ -95,10 +101,15 @@ def build_fabric(asm: Assembly, uabm: UABM, concept: ExteriorConcept) -> None:
                      prism(union_of(floor.footprint), bottom, base - slab), "M-PLINTH", OriginType.DERIVED,
                      floor.floor_id, floor.floor_id)
             )  # fmt: skip
+        free = {c.column_id for c in outdoor_columns(floor)} if sits_on_ground(uabm, floor) else set()
         for col in floor.columns:
+            shape = to_shapely(col.boundary)
+            # A column outside the house stands on the ground and carries the porch roof.
+            foot = min(0.0, base - plinth) if col.column_id in free else base
+            head = min([top - slab, *(z for z, area in porches if col.column_id in free and area.intersects(shape))])
             asm.add(
                 Part(f"COLUMN-{col.column_id}", C.COLUMN, f"Column {col.column_id}",
-                     prism(to_shapely(col.boundary), base, top - slab), finish[floor.floor_id], col.provenance.origin_type,
+                     prism(shape, foot, head), finish[floor.floor_id], col.provenance.origin_type,
                      col.column_id, floor.floor_id)
             )  # fmt: skip
     outside = {o: f for f in uabm.facades for o in f.opening_ids}

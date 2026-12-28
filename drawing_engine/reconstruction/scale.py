@@ -169,8 +169,9 @@ def _label_ratios(prims: DrawingPrimitives, hint: float | None) -> list[tuple[fl
 
 
 def _pdf_label_ratios(prims: DrawingPrimitives, hint: float | None) -> list[tuple[float, str, str]]:
-    """In a PDF, pair each length label with the parallel dimension line beside it."""
+    """In a PDF, pair each length label with the dimension line beside it, or with the ticks either side."""
     lines = [ln for ln in prims.lines if math.dist(ln.p0, ln.p1) > 5]
+    ticks = _Ticks(prims)
     if not lines:
         return []
     mids = [((ln.p0[0] + ln.p1[0]) / 2, (ln.p0[1] + ln.p1[1]) / 2) for ln in lines]
@@ -186,6 +187,7 @@ def _pdf_label_ratios(prims: DrawingPrimitives, hint: float | None) -> list[tupl
             ang = math.degrees(math.atan2(ln.p1[1] - ln.p0[1], ln.p1[0] - ln.p0[0]))
             if abs((ang - t.rotation + 90) % 180 - 90) < 2:
                 ratios.append(parsed[0] / math.dist(ln.p0, ln.p1))
+        ratios += [parsed[0] / span for span in ticks.spans(t)]
         if ratios:
             raw.append((ratios, t.id, t.text))
     if not raw:
@@ -198,6 +200,41 @@ def _pdf_label_ratios(prims: DrawingPrimitives, hint: float | None) -> list[tupl
     # when it is a clear majority, otherwise report everything so nothing is hidden.
     good = [o for o in out if abs(o[0] / centre - 1) <= AGREE]
     return good if len(good) >= 3 and len(good) >= 0.5 * len(out) else out
+
+
+class _Ticks:
+    """Short 45 degree strokes that end a dimension line. The line itself is often broken
+    around its text, or missing, so the distance is measured from tick to tick."""
+
+    def __init__(self, prims: DrawingPrimitives) -> None:
+        tallest = max((t.height for t in prims.texts if parse_length(t.text)), default=0.0)
+        self.items = []
+        for ln in prims.lines:
+            length = math.dist(ln.p0, ln.p1)
+            if 0 < length <= 2.5 * tallest:
+                angle = math.degrees(math.atan2(ln.p1[1] - ln.p0[1], ln.p1[0] - ln.p0[0]))
+                self.items.append((((ln.p0[0] + ln.p1[0]) / 2, (ln.p0[1] + ln.p1[1]) / 2), angle, length))
+
+    def spans(self, text) -> list[float]:
+        """Distances between the nearest ticks left and right of a label, one per possible line."""
+        a = math.radians(text.rotation)
+        ux, uy = math.cos(a), math.sin(a)
+        rows: dict[int, list[float]] = {}
+        for (x, y), angle, length in self.items:
+            off = abs((angle - text.rotation + 90) % 180 - 90)
+            if abs(off - 45) > 10 or not 0.3 * text.height <= length <= 2.5 * text.height:
+                continue
+            dx, dy = x - text.position[0], y - text.position[1]
+            across = dy * ux - dx * uy
+            if abs(across) <= 1.6 * text.height:
+                rows.setdefault(round(across / (0.3 * text.height)), []).append(dx * ux + dy * uy)
+        out = []
+        for row in rows.values():
+            before = [s for s in row if s < 0]
+            after = [s for s in row if s > 0]
+            if before and after:
+                out.append(min(after) - max(before))
+        return [s for s in out if s > 0]
 
 
 def _consensus(ratios: list[float]) -> tuple[float, int]:

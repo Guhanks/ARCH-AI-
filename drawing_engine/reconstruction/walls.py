@@ -18,7 +18,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 from drawing_engine.reconstruction.symbols import ArcM, SegM, Symbol
 from shared.constants import MAX_OPENING_WIDTH, MAX_WALL_THICKNESS, MIN_OPENING_WIDTH, MIN_WALL_THICKNESS
@@ -104,6 +106,7 @@ class WallResult:
     arcs: list[ArcWallM]
     unhosted: list[Symbol]
     duplicates: int = 0
+    objects: int = 0
 
 
 # -- interval helpers -------------------------------------------------------
@@ -143,7 +146,7 @@ def subtract(a: list[Interval], b: list[Interval]) -> list[Interval]:
 
 
 # -- direction groups -------------------------------------------------------
-def _direction_groups(segs: list[SegM], prec: Precision) -> list[tuple[float, list[SegM]]]:
+def direction_groups(segs: list[SegM], prec: Precision) -> list[tuple[float, list[SegM]]]:
     """Cluster segments by direction. Short lines get more angular slack."""
     order = sorted(segs, key=lambda s: -s.length)
     groups: list[tuple[float, list[SegM]]] = []
@@ -163,7 +166,7 @@ def _direction_groups(segs: list[SegM], prec: Precision) -> list[tuple[float, li
     return groups
 
 
-def _face_lines(segs: list[SegM], axis, normal, prec: Precision) -> tuple[list[FaceLine], int]:
+def face_lines(segs: list[SegM], axis, normal, prec: Precision) -> tuple[list[FaceLine], int]:
     rows = sorted(
         (
             float((s.p0 + s.p1) @ normal / 2),
@@ -200,7 +203,7 @@ def _face_lines(segs: list[SegM], axis, normal, prec: Precision) -> tuple[list[F
     return lines, duplicates
 
 
-def _pair_faces(lines: list[FaceLine], prec: Precision) -> list[tuple[float, float, list[Interval], FaceLine, FaceLine]]:
+def pair_faces(lines: list[FaceLine], prec: Precision) -> list[tuple[float, float, list[Interval], FaceLine, FaceLine]]:
     """Pick (rho, thickness, spans, face, face) for each wall axis."""
     candidates = []
     weight: dict[int, float] = defaultdict(float)
@@ -217,9 +220,8 @@ def _pair_faces(lines: list[FaceLine], prec: Precision) -> list[tuple[float, flo
                 candidates.append((t, a, b))
                 weight[round(t * 100)] += length
     left = {id(ln): list(ln.spans) for ln in lines}
-    candidates.sort(key=lambda c: (-round(weight[round(c[0] * 100)], 2), c[0]))
     out = []
-    for t, a, b in candidates:
+    for t, a, b in _by_common_thickness(candidates, weight, left):
         spans = [s for s in intersect(left[id(a)], left[id(b)]) if s[1] - s[0] > 0.03]
         # A pair shorter than it is thick is a jamb or a corner, not a wall.
         if not spans or max(e - s for s, e in spans) < 0.5 * t:
@@ -228,6 +230,19 @@ def _pair_faces(lines: list[FaceLine], prec: Precision) -> list[tuple[float, flo
         left[id(a)] = subtract(left[id(a)], spans)
         left[id(b)] = subtract(left[id(b)], spans)
     return out
+
+
+def _by_common_thickness(candidates: list, weight: dict[int, float], left: dict[int, list[Interval]]):
+    """Candidates of the most common thickness first. What earlier walls used up no longer counts,
+    so the leftovers of a cupboard front do not outvote a real wall end."""
+    groups: dict[int, list] = defaultdict(list)
+    for c in candidates:
+        groups[round(c[0] * 100)].append(c)
+    while groups:
+        key = min(groups, key=lambda k: (-round(weight[k], 2), k))
+        yield from sorted(groups.pop(key), key=lambda c: c[0])
+        for k, items in groups.items():
+            weight[k] = sum(e - s for _, a, b in items for s, e in intersect(left[id(a)], left[id(b)]))
 
 
 # -- main entry -------------------------------------------------------------
@@ -241,13 +256,13 @@ def build_walls(
     """``obstacles`` are columns: a wall may stop at one and continue behind it."""
     axes = []
     duplicates = 0
-    for angle, group in _direction_groups([s for s in segs if s.length > 0.01], prec):
+    for angle, group in direction_groups([s for s in segs if s.length > 0.01], prec):
         r = math.radians(angle)
         axis = np.array([math.cos(r), math.sin(r)])
         normal = np.array([-axis[1], axis[0]])
-        lines, dup = _face_lines(group, axis, normal, prec)
+        lines, dup = face_lines(group, axis, normal, prec)
         duplicates += dup
-        for rho, t, spans, a, b in _pair_faces(lines, prec):
+        for rho, t, spans, a, b in pair_faces(lines, prec):
             axes.append(_Axis(axis, normal, rho, t, spans, a, b))
 
     arc_walls = _arc_walls(arcs, prec)
@@ -259,8 +274,92 @@ def build_walls(
         others = [w for other, w in pieces if other is not ax and abs(float(other.axis @ ax.axis)) < 0.996]
         walls += _join_axis(ax, hosts.get(id(ax), []), others, obstacles, prec)
     unhosted = _walls_from_windows(unhosted, walls)
-    _extend_ends(walls)
-    return WallResult(walls, arc_walls, unhosted, duplicates)
+    walls, objects = _without_objects(walls, arc_walls, obstacles)
+    _extend_ends(walls, obstacles)
+    return WallResult(walls, arc_walls, unhosted, duplicates, objects)
+
+
+def _without_objects(walls: list[WallM], arcs: list[ArcWallM], columns: list[Polygon]) -> tuple[list[WallM], int]:
+    """Drop small free-standing shapes, such as a sink or a television, that look like short walls.
+
+    A pier between two openings is small too, but it lies on the line of another wall.
+    """
+    walls = [w for i, w in enumerate(walls) if w.openings or not any(_swallows(w, o) for o in walls[:i] + walls[i + 1 :])]
+    shapes = [w.polygon() for w in walls]
+    tree = STRtree(shapes) if shapes else None
+    group = list(range(len(walls)))
+
+    def find(i: int) -> int:
+        while group[i] != i:
+            group[i] = group[group[i]]
+            i = group[i]
+        return i
+
+    for i, shape in enumerate(shapes):
+        for j in tree.query(shape, predicate="dwithin", distance=0.04):
+            a, b = walls[i], walls[int(j)]
+            if not _side_by_side(a, b) or max(a.s1 - a.s0, b.s1 - b.s0) <= 1.2:
+                group[find(int(j))] = find(i)
+    members: dict[int, list[int]] = defaultdict(list)
+    for i in range(len(walls)):
+        members[find(i)].append(i)
+    solid = [*columns, *(Point(a.center).buffer(a.radius + a.thickness, quad_segs=32).boundary for a in arcs)]
+    drop: set[int] = set()
+    count = 0
+    for items in members.values():
+        hull = unary_union([shapes[i] for i in items])
+        x0, y0, x1, y1 = hull.bounds
+        if max(x1 - x0, y1 - y0) > 1.2 or any(walls[i].openings for i in items):
+            continue
+        if any(hull.distance(s) < 0.06 for s in solid):
+            continue
+        rest = [w for j, w in enumerate(walls) if j not in items]
+        if any(_same_line(walls[i], w) for i in items for w in rest):
+            continue
+        drop |= set(items)
+        count += 1
+    kept = [w for i, w in enumerate(walls) if i not in drop]
+    # A nib at a door is found twice, once in each direction. The part inside other walls adds nothing.
+    out = []
+    for i, w in enumerate(kept):
+        if not w.openings and w.s1 - w.s0 < w.thickness:
+            others = [o.polygon(extend=o.thickness / 2) for o in [*out, *kept[i + 1 :]]]
+            if unary_union([*others, *columns]).intersection(w.polygon()).area > 0.9 * w.polygon().area:
+                continue
+        out.append(w)
+    return out, count
+
+
+def _overlap(a: WallM, b: WallM) -> float:
+    """Length two parallel walls run beside each other; 0 when they are not parallel."""
+    turn = float(a.axis @ b.axis)
+    if abs(turn) < 0.999:
+        return 0.0
+    ends = sorted((b.s0 * turn, b.s1 * turn))
+    return max(0.0, min(a.s1, ends[1]) - max(a.s0, ends[0]))
+
+
+def _side_by_side(a: WallM, b: WallM) -> bool:
+    return _overlap(a, b) > 0.5 * min(a.s1 - a.s0, b.s1 - b.s0)
+
+
+def _swallows(w: WallM, other: WallM) -> bool:
+    """Whether ``w`` is a short pairing of a cupboard front with the far face of a longer, thinner wall."""
+    length = w.s1 - w.s0
+    if length > 1.2 or other.thickness >= w.thickness or other.s1 - other.s0 < 1.5 * length:
+        return False
+    rho = other.rho if float(w.normal @ other.normal) > 0 else -other.rho
+    inside = abs(rho - w.rho) + other.thickness / 2 <= w.thickness / 2 + 0.01
+    return inside and _overlap(w, other) > 0.95 * length
+
+
+def _same_line(a: WallM, b: WallM) -> bool:
+    return (
+        abs(float(a.axis @ b.axis)) > 0.999
+        and abs(abs(a.rho) - abs(b.rho)) < 0.03
+        and abs(a.thickness - b.thickness) < 0.03
+        and max(a.s0 - b.s1, b.s0 - a.s1) < MAX_OPENING_WIDTH
+    )
 
 
 @dataclass
@@ -341,7 +440,8 @@ def _join_axis(ax: _Axis, hits, others: list[WallM], obstacles: list[Polygon], p
         width = g1 - g0
         inside = [(s, x0, x1) for s, x0, x1 in hits if min(x1, g1) - max(x0, g0) > 0.4 * min(width, x1 - x0)]
         if inside and MIN_OPENING_WIDTH <= width <= MAX_OPENING_WIDTH:
-            current.openings += _openings_in_gap(inside, g0, g1)
+            symbols = min(x0 for _, x0, _ in inside), max(x1 for _, _, x1 in inside)
+            current.openings += _openings_in_gap(inside, *_clear_gap(probe, g0, g1, symbols, others))
             current.s1 = b
         elif (
             _covers(ax.face_a, g0, g1, prec.join)
@@ -369,11 +469,53 @@ def _join_axis(ax: _Axis, hits, others: list[WallM], obstacles: list[Polygon], p
         if any(min(o.s1, x1) - max(o.s0, x0) > 0.3 * (x1 - x0) for w in walls for o in w.openings):
             continue
         w = min(walls, key=lambda w: max(w.s0 - x1, x0 - w.s1, 0.0))
+        x0, x1 = _to_jambs(w, x0, x1, others, obstacles)
         w.s0, w.s1 = min(w.s0, x0), max(w.s1, x1)
         w.openings.append(OpeningM(sym.kind, x0, x1, 0.8, sym.ids, "position taken from the symbol"))
     for w in walls:
         w.openings.sort(key=lambda o: o.s0)
     return walls
+
+
+def _clear_gap(
+    probe: WallM, g0: float, g1: float, symbols: Interval, others: list[WallM]
+) -> Interval:
+    """The gap without the thickness of a crossing wall at its end, where a door stands in a corner."""
+    line = LineString([probe.at(g0), probe.at(g1)])
+    for o in others:
+        hit = line.intersection(o.polygon(extend=probe.thickness))
+        if hit.is_empty or hit.geom_type != "LineString":
+            continue
+        s0, s1 = sorted(float(np.array(q) @ probe.axis) for q in (hit.coords[0], hit.coords[-1]))
+        if s0 <= g0 + 0.01 and s1 <= symbols[0] + 0.03:
+            g0 = max(g0, s1)
+        elif s1 >= g1 - 0.01 and s0 >= symbols[1] - 0.03:
+            g1 = min(g1, s0)
+    return g0, g1
+
+
+def _to_jambs(w: WallM, x0: float, x1: float, others: list[WallM], obstacles: list[Polygon]) -> tuple[float, float]:
+    """A door at the end of a wall reaches from that end to the wall or column across from it.
+    The symbol alone leaves out the frame."""
+    solid = [o.polygon() for o in others] + obstacles
+
+    def across(s: float, way: int) -> float:
+        ray = LineString([w.at(s - way * 0.05), w.at(s + way * 0.12)])
+        hits = [ray.intersection(p) for p in solid if ray.intersects(p)]
+        near = [min(abs(float(np.array(q) @ w.axis) - s) for q in h.coords) * _sign(h, w, s, way) for h in hits if h.geom_type == "LineString"]
+        return s + way * min(near) if near else s
+
+    if abs(x0 - w.s1) < 0.09:
+        return w.s1, across(x1, 1)
+    if abs(x1 - w.s0) < 0.09:
+        return across(x0, -1), w.s0
+    return x0, x1
+
+
+def _sign(hit, w: WallM, s: float, way: int) -> int:
+    """-1 when the solid already begins before ``s``, seen from the opening."""
+    first = min(way * (float(np.array(q) @ w.axis) - s) for q in hit.coords)
+    return -1 if first < 0 else 1
 
 
 def _openings_in_gap(inside, g0: float, g1: float) -> list[OpeningM]:
@@ -421,8 +563,8 @@ def _walls_from_windows(symbols: list[Symbol], walls: list[WallM]) -> list[Symbo
     return left
 
 
-def _extend_ends(walls: list[WallM]) -> None:
-    """Move each end onto the centreline of the wall it runs into."""
+def _extend_ends(walls: list[WallM], columns: list[Polygon] = ()) -> None:
+    """Move each end onto the centreline of the wall it runs into, through a column if one stands there."""
     targets = [(w, w.s0, w.s1) for w in walls]
     moves = []
     for w in walls:
@@ -441,7 +583,8 @@ def _extend_ends(walls: list[WallM]) -> None:
                 skew = abs(float(w.axis @ o.axis)) / abs(cross)
                 reach_w = (o.thickness / 2) / abs(cross) + w.thickness / 2 * skew + 0.03
                 reach_o = (w.thickness / 2) / abs(cross) + o.thickness / 2 * skew + 0.03
-                if abs(s_hit - s) <= reach_w and o0 - reach_o <= o_hit <= o1 + reach_o:
+                meets = abs(s_hit - s) <= reach_w and o0 - reach_o <= o_hit <= o1 + reach_o
+                if meets or _same_column(columns, w.at(s), p, o.at(min(max(o_hit, o0), o1))):
                     if best is None or abs(s_hit - s) < abs(best - s):
                         best = s_hit
             if best is not None:
@@ -453,6 +596,14 @@ def _extend_ends(walls: list[WallM]) -> None:
             w.s0 = min(s, lo)
         elif not at_start and s > w.s0 + 0.05:
             w.s1 = max(s, hi)
+
+
+def _same_column(columns, end, crossing, other) -> bool:
+    """Whether two walls stop at one column and their centrelines cross inside it."""
+    return any(
+        c.buffer(0.04).contains(Point(end)) and c.buffer(0.04).contains(Point(other)) and c.buffer(0.02).contains(Point(crossing))
+        for c in columns
+    )
 
 
 def _seam(arcs: list[ArcM]) -> float:

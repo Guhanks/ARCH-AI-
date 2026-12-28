@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
-from drawing_engine.detection.text_rules import COVERED_VOID_RX, VOID_RX, clean, room_type
+from drawing_engine.detection.text_rules import COVERED_VOID_RX, OPEN_AREA_RX, VOID_RX, clean, room_type
 from shared.contracts.building import FloorPlan, Room, VoidSpace, Wall
 from shared.contracts.common import Issue, Provenance
 from shared.enums import OriginType, Severity, WallType
@@ -22,7 +22,9 @@ MIN_ROOM_AREA = 0.4
 SLIVER = 0.03
 
 
-DERIVED_ISSUES = {"NO_ENCLOSED_SPACE", "ROOM_NOT_ENCLOSED", "UNLABELLED_SPACE", "DISCONNECTED_WALLS"}
+DERIVED_ISSUES = {"NO_ENCLOSED_SPACE", "ROOM_NOT_ENCLOSED", "UNLABELLED_SPACE", "DISCONNECTED_WALLS", "OPEN_AREA"}
+#: Which use names an open-plan space that has several.
+PUBLIC_FIRST = ["LIVING", "RETAIL", "OFFICE", "DINING", "KITCHEN"]
 
 
 @dataclass
@@ -46,7 +48,7 @@ def derive_spaces(floor: FloorPlan) -> list[Issue]:
     footprint: list[Polygon] = []
     stray: list[Polygon] = []
     for outer in polygons(region):
-        shell = Polygon(outer.exterior)
+        shell = _without_stubs(Polygon(outer.exterior))
         spaces = [
             p
             for p in polygons(shell.difference(region.buffer(1e-4)))
@@ -85,7 +87,7 @@ def derive_spaces(floor: FloorPlan) -> list[Issue]:
                 Room(
                     room_id=f"R-{tag}-{len(rooms) + 1:02d}",
                     floor_id=floor.floor_id,
-                    label=clean(named.text) if named else None,
+                    label=_joined_name(inside, named),
                     room_type=room_type(named.text) if named else None,
                     label_position=named.position if named else None,
                     boundary=from_shapely(space),
@@ -116,6 +118,19 @@ def derive_spaces(floor: FloorPlan) -> list[Issue]:
         and not VOID_RX.search(lb.text.upper())
         and not any(to_shapely(v.boundary).contains(Point(lb.position)) for v in voids)
     ]  # fmt: skip
+    outdoors = [lb for lb in lost if OPEN_AREA_RX.search(lb.text.upper())]
+    lost = [lb for lb in lost if lb not in outdoors]
+    if outdoors and footprint:
+        names = ", ".join(sorted({clean(lb.text) for lb in outdoors})[:5])
+        issues.append(
+            Issue(
+                code="OPEN_AREA",
+                severity=Severity.WARNING,
+                message=f"No walls enclose {names}, so it is treated as open space outside the building.",
+                element_ids=[lb.source_id for lb in outdoors if lb.source_id],
+                needs_user=True,
+            )
+        )
     if lost and footprint:
         names = ", ".join(sorted({clean(lb.text) for lb in lost})[:5])
         issues.append(
@@ -141,10 +156,36 @@ def derive_spaces(floor: FloorPlan) -> list[Issue]:
     return issues
 
 
+def _without_stubs(shell: Polygon) -> Polygon:
+    """Leave out garden walls that merely touch the building: they enclose nothing."""
+    core = shell.buffer(-0.27, join_style="mitre").buffer(0.27, join_style="mitre")
+    stubs = [p for p in polygons(shell.difference(core.buffer(0.005, join_style="mitre"))) if p.area > 0.05]
+    long = [p for p in stubs if max(p.bounds[2] - p.bounds[0], p.bounds[3] - p.bounds[1]) > 0.4]
+    if core.is_empty or not long:
+        return shell
+    left = shell.difference(unary_union([p.buffer(0.006, join_style="mitre") for p in long]))
+    return max(polygons(left), key=lambda p: p.area)
+
+
+def _joined_name(inside: list[Label], named: Label | None) -> str | None:
+    """'LIVING / DINING / KITCHEN' for an open-plan space, else the name of the room."""
+    if named is None:
+        return None
+    names = [clean(named.text)]
+    kinds = {room_type(named.text)}
+    for lb in inside:
+        kind = room_type(lb.text)
+        if kind in PUBLIC_FIRST and kind not in kinds:
+            names.append(clean(lb.text))
+            kinds.add(kind)
+    return " / ".join(names)
+
+
 def _room_label(inside: list[Label]) -> Label | None:
     known = [lb for lb in inside if room_type(lb.text)]
     if known:
-        return known[0]
+        order = {kind: i for i, kind in enumerate(PUBLIC_FIRST)}
+        return min(known, key=lambda lb: order.get(room_type(lb.text), -1))
     words = [lb for lb in inside if any(c.isalpha() for c in lb.text) and len(clean(lb.text)) > 2]
     return words[0] if words else None
 

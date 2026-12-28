@@ -13,6 +13,7 @@ import { Linework } from "./DrawingReview";
 
 type Tool = "select" | "corner" | "wall" | "opening";
 const TOOLS = [["select", "Select", MousePointer2], ["corner", "Move corner", Move], ["wall", "Add wall", PenLine], ["opening", "Add opening", DoorOpen]] as const;
+const KINDS: [OpeningType, string][] = [["DOOR", "door"], ["WINDOW", "window"], ["VENTILATOR", "ventilator"], ["OPENING", "open gap"]];
 /** Remarks a reviewer may accept after looking. Everything else has to be corrected. */
 const ACCEPTABLE = new Set(["SCAN_NOT_REVIEWED", "UNMARKED_OPENING", "SYMBOL_WITHOUT_WALL", "WALLS_OUTSIDE_PLANS", "DISCONNECTED_WALLS", "UNLABELLED_SPACE", "ROOM_NOT_ENCLOSED", "INCONSISTENT_SCHEDULE", "FLOOR_ALIGNMENT_UNCONFIRMED"]);
 
@@ -114,7 +115,7 @@ function Editor({ b }: { b: BuildingDetail }) {
         <Panel title="What was recognised">
           <Facts items={[
             ["Shape", word(u.building.shape)], ["Complexity", word(u.building.complexity)], ["Floors", u.floors.length], ["Wings", u.building.wing_count ?? "–"],
-            ["On this floor", `${plural(floor.walls.length, "wall")}, ${plural(floor.openings.filter((o) => o.opening_type === "DOOR").length, "door")}, ${plural(floor.openings.filter((o) => o.opening_type === "WINDOW").length, "window")}, ${plural(floor.rooms.length, "room")}`],
+            ["On this floor", [plural(floor.walls.length, "wall"), ...KINDS.map(([kind, one]) => [floor.openings.filter((o) => o.opening_type === kind).length, one] as const).filter(([n]) => n > 0).map(([n, one]) => plural(n, one)), plural(floor.rooms.length, "room")].join(", ")],
             ["Main entrance", u.reasoning.main_entrance_id ?? "Not found"], ...(u.building.features.length ? [["Features", u.building.features.map((f) => word(f)).join(", ")] as [string, string]] : []),
           ]} />
         </Panel>
