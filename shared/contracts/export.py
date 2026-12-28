@@ -57,7 +57,7 @@ class RenderedView(Contract):
     seconds: float
 
 
-ExportFormat = Literal["GLB", "GLTF", "DAE", "IFC", "SKP", "BLEND"]
+ExportFormat = Literal["GLB", "DAE", "IFC", "SKP", "BLEND"]
 
 
 class ExportFile(Contract):

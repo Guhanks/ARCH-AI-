@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -96,7 +97,12 @@ def read_skp(data: bytes) -> Boxes:
     return out
 
 
-READERS = {"GLB": read_glb, "DAE": read_dae, "IFC": read_ifc, "SKP": read_skp}
+def read_blend(data: bytes) -> Boxes:
+    """``data`` is what Blender reported after reopening the file; only Blender can read a .blend."""
+    return {k: (np.array(lo), np.array(hi)) for k, (lo, hi) in json.loads(data).items()}
+
+
+READERS = {"BLEND": read_blend, "GLB": read_glb, "DAE": read_dae, "IFC": read_ifc, "SKP": read_skp}
 
 
 def verify(fmt: str, data: bytes, manifest: ModelManifest, reference: Boxes) -> Verification:

@@ -52,7 +52,20 @@ def render(glb: Path, task: RenderTask, out: Path, progress: Callable[[int, int,
     info = {"views": views, "sun": {"plan_angle": sun.plan_angle, "altitude": sun.altitude, "basis": sun.basis},
             "blender": bpy.app.version_string, "glb_sha256": task.glb_sha256}  # fmt: skip
     (out / "render.json").write_text(json.dumps(info))
+    if task.save_blend:  # last, because reopening the file replaces the scene
+        (out / "blend.json").write_text(json.dumps(read_back(out / "model.blend")))
     return info
+
+
+def read_back(path: Path) -> dict:
+    """Reopen a saved .blend and report the box of every component, for the export check."""
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    out = {}
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.get("component_id"):
+            lo, hi = bounds([o])
+            out[str(o["component_id"])] = [lo, hi]
+    return out
 
 
 def load(glb: Path) -> list:
