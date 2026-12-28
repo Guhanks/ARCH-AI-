@@ -20,7 +20,7 @@ logs:
 ps:
 	docker compose ps
 test: .env
-	$(RUN) pytest -n 6
+	docker compose run --rm --no-deps -e API_URL=http://api:8000 api pytest -n 6
 lint:
 	$(RUN) ruff check --no-cache .
 e2e:

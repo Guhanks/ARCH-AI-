@@ -70,7 +70,7 @@ switch ($Command) {
     "restart" { Invoke-Checked docker (@("compose", "restart") + $(if ($Rest) { $Rest } else { @("api", "worker", "worker-blender") })) }
     "logs" { Invoke-Checked docker (@("compose", "logs", "-f", "--tail", "100") + $Rest) }
     "ps" { Invoke-Checked docker @("compose", "ps") }
-    "test" { Initialize-Env; Invoke-Checked docker (@("compose", "run", "--rm", "--no-deps", "api", "pytest", "-n", "6") + $Rest) }
+    "test" { Initialize-Env; Invoke-Checked docker (@("compose", "run", "--rm", "--no-deps", "-e", "API_URL=http://api:8000", "api", "pytest", "-n", "6") + $Rest) }
     "lint" { Invoke-Checked docker @("compose", "run", "--rm", "--no-deps", "api", "ruff", "check", "--no-cache", ".") }
     "e2e" { Push-Location frontend; try { Invoke-Checked npx (@("playwright", "test") + $Rest) } finally { Pop-Location } }
     "benchmark" { Invoke-Checked docker @("compose", "run", "--rm", "--no-deps", "api", "python", "-m", "scripts.evaluate_benchmarks") }

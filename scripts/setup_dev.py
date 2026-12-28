@@ -14,7 +14,6 @@ def main() -> None:
     command.upgrade(Config("alembic.ini"), "head")
     log.info("database ready")
     from ai_engine.orchestrator.checkpoints import setup
-
     from backend.app.services import storage
 
     setup()
