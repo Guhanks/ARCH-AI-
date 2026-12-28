@@ -63,9 +63,11 @@ def missing_information(uabm: UABM) -> list[Issue]:
 
 
 def design(
-    uabm: UABM, building_version: int, concept_id: str, style: DesignStyle, prefs: DesignPreferences
-) -> ExteriorConcept:
-    base = STYLES[style]
+    uabm: UABM, building_version: int, concept_id: str, style: DesignStyle, prefs: DesignPreferences,
+    custom: Style | None = None, generator: GeneratorInfo | None = None,
+) -> ExteriorConcept:  # fmt: skip
+    """``custom`` replaces the library style, for example with parameters chosen by an AI model."""
+    base = custom or STYLES[style]
     if prefs.primary_color:
         base = replace(base, primary=base.primary.model_copy(update={"base_color": prefs.primary_color}))
     if prefs.accent_color:
@@ -77,7 +79,7 @@ def design(
         name=f"{base.title} concept",
         style=style,
         design_intent=base.intent,
-        generator=GeneratorInfo(kind=GeneratorKind.RULE_BASED),
+        generator=generator or GeneratorInfo(kind=GeneratorKind.RULE_BASED),
         north_angle=uabm.orientation.north_angle if uabm.orientation.north_known else None,
         front_direction=uabm.orientation.front_direction if uabm.orientation.front_known else None,
         source_refs=list(uabm.metadata.source_file_ids),
