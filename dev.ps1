@@ -63,7 +63,7 @@ function Invoke-Production {
 switch ($Command) {
     "up" {
         Initialize-Env
-        Invoke-Checked docker (@("compose", "up", "-d", "--build") + $Rest)
+        Invoke-Checked docker (@("compose", "up", "-d", "--build", "--wait") + $Rest)
         Write-Host "App: http://localhost:5173   API docs: http://localhost:8000/docs"
     }
     "down" { Invoke-Checked docker @("compose", "down") }

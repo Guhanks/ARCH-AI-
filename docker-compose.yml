@@ -117,6 +117,11 @@ services:
       - node-modules:/app/node_modules
     ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
     depends_on: [api]
+    healthcheck: # the first start installs the packages
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
 
 volumes:
   db-data:

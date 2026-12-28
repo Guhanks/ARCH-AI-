@@ -9,7 +9,7 @@ PROD = docker compose -f docker-compose.prod.yml --env-file .env.prod
 	@echo "Created $@ with random secrets."
 
 up: .env
-	docker compose up -d --build
+	docker compose up -d --build --wait
 	@echo "App: http://localhost:5173   API docs: http://localhost:8000/docs"
 down:
 	docker compose down
